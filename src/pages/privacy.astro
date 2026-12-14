@@ -1,0 +1,142 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+
+const effectiveDate = 'December 12, 2026';
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Privacy Policy', item: `${SITE.url}/privacy/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={`Privacy Policy | ${SITE.name}`}
+  description={`Privacy Policy for ${SITE.name} (${SITE.domain}) and the FeeShelf Chrome Extension: zero extension data collection, local browser calculations, GA4/Clarity disclosures, retention, and user rights.`}
+  jsonLd={breadcrumbLd}
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6 space-y-8 text-sm leading-relaxed" style="color:#425466">
+    <header class="border-b pb-6 space-y-2" style="border-color:rgba(10,37,64,0.10)">
+      <p class="font-mono text-xs font-bold uppercase tracking-wider" style="color:#635BFF">
+        Privacy &amp; Data Protection
+      </p>
+      <h1 class="text-3xl font-extrabold tracking-tight" style="color:#0A2540">Privacy Policy</h1>
+      <p class="text-xs" style="color:#64748B">
+        Effective Date: {effectiveDate} · Applies to {SITE.name} ({SITE.domain}) and the FeeShelf Chrome Extension
+      </p>
+    </header>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">1. Overview &amp; Controller Contact</h2>
+      <p>
+        {SITE.name} (<strong>{SITE.domain}</strong>) performs all marketplace fee, sales-tax drag, and profit calculations locally inside your browser. This Privacy Policy explains how both our website and the <strong>FeeShelf Chrome Extension</strong> handle data, what analytics scripts run on the website, how long operational logs are retained, and how to exercise your privacy rights. Contact{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline" style="color:#635BFF">{SITE.email}</a> for any privacy request.
+      </p>
+    </section>
+
+    <section class="rounded-2xl border p-5 space-y-2.5" style="background:#F0FDF4;border-color:#BBF7D0;color:#14532D">
+      <h2 class="text-base font-extrabold">2. FeeShelf Chrome Extension — Zero-Data-Collection Guarantee</h2>
+      <p>
+        The <strong>FeeShelf Manifest V3 Chrome Extension</strong> collects, stores, and transmits <strong>zero personal data, zero browsing history, and zero telemetry</strong>:
+      </p>
+      <ul class="list-disc pl-5 space-y-1.5">
+        <li>
+          <strong>Minimal Permissions Only:</strong> Requests only <code>activeTab</code> and <code>scripting</code>. It never requests <code>&lt;all_urls&gt;</code>, <code>host_permissions</code>, <code>cookies</code>, <code>history</code>, or <code>tabs</code>.
+        </li>
+        <li>
+          <strong>Strictly On-Click Local Extraction:</strong> Only when you click the toolbar icon does the extension read the public listing price and hostname on that single active tab to pre-fill the popup calculator.
+        </li>
+        <li>
+          <strong>Zero Background Network Calls:</strong> All 7-marketplace fee formulas execute offline inside <code>popup.js</code>. No analytics scripts, cookies, or tracking pixels exist inside the extension. Outbound navigation happens only when you explicitly click a link to open <code>feeshelf.com</code>.
+        </li>
+      </ul>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">3. Website Data Collection &amp; Purposes of Use</h2>
+      <ul class="list-disc pl-5 space-y-2">
+        <li>
+          <strong>Local Calculator State (Not Uploaded):</strong> Prices, COGS, shipping costs, and preferences entered into {SITE.domain} stay in your browser’s memory or <code>localStorage</code> and are not uploaded to remote databases.
+        </li>
+        <li>
+          <strong>Operational Telemetry &amp; Usage Analytics (Website Only):</strong> On <code>feeshelf.com</code>, we log anonymized page views, aggregate calculator interaction events, outbound partner link clicks routed via <code>/api/go</code>, referral sources, and JavaScript error reports to keep the service fast and fix broken calculators.
+        </li>
+        <li>
+          <strong>Support &amp; Correction Emails:</strong> Emails sent to{' '}
+          <a href={`mailto:${SITE.email}`} class="font-semibold underline" style="color:#635BFF">{SITE.email}</a> are used solely to reply to your inquiry or verify a fee update.
+        </li>
+      </ul>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">4. Data Storage &amp; Retention Periods</h2>
+      <ul class="list-disc pl-5 space-y-2">
+        <li>
+          <strong>Local Browser Storage:</strong> Retained exclusively on your device until you clear site data.
+        </li>
+        <li>
+          <strong>First-Party Operational &amp; Error Logs:</strong> Anonymized event rows stored on Cloudflare D1 are retained for up to <strong>180 days</strong>; aggregated non-identifying metrics may be kept longer.
+        </li>
+        <li>
+          <strong>Third-Party Analytics Retention:</strong> Google Analytics (GA4) retains event data for up to <strong>14 months</strong>, and Microsoft Clarity retains session replays for up to <strong>30 days</strong> (aggregated heatmaps up to <strong>13 months</strong>).
+        </li>
+        <li>
+          <strong>Support Emails:</strong> Retained for up to <strong>24 months</strong> after resolution unless you request earlier deletion.
+        </li>
+      </ul>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">5. Third-Party Services, Analytics &amp; Advertising Disclosures</h2>
+      <p>
+        We <strong>never sell or rent</strong> your personal information. On the <code>feeshelf.com</code> website (never inside the Chrome Extension), we use the following vetted providers:
+      </p>
+      <ul class="list-disc pl-5 space-y-2">
+        <li>
+          <strong>Google Analytics (GA4):</strong> Loaded via <code>googletagmanager.com</code> / <code>google-analytics.com</code> to measure aggregate traffic and page engagement. You may opt out using the{' '}
+          <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener noreferrer" class="font-semibold underline" style="color:#635BFF">Google Analytics Opt-out Browser Add-on</a> or browser cookie controls.
+        </li>
+        <li>
+          <strong>Microsoft Clarity:</strong> Loaded via <code>clarity.ms</code> to observe anonymized usability friction, scroll depth, and dead clicks (with form inputs masked) under the Microsoft Privacy Statement.
+        </li>
+        <li>
+          <strong>Affiliate &amp; Display Partners:</strong> Outbound partner links routed via <code>/api/go</code> and any contextual advertising networks (such as Google AdSense) may set referral or ad cookies on third-party domains. Manage ad personalization at{' '}
+          <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" class="font-semibold underline" style="color:#635BFF">adssettings.google.com</a> or{' '}
+          <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer" class="font-semibold underline" style="color:#635BFF">aboutads.info</a>.
+        </li>
+        <li>
+          <strong>Cloudflare &amp; Resend:</strong> Cloudflare hosts the edge site and D1 operational telemetry; Resend processes transactional support email delivery.
+        </li>
+      </ul>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">6. Cookies &amp; Browser Controls</h2>
+      <p>
+        You can block or delete cookies and site storage in your browser settings at any time without degrading any calculator or comparison tool on {SITE.domain}.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">7. Your Privacy Rights (GDPR, UK GDPR &amp; CCPA/CPRA)</h2>
+      <p>
+        Depending on your jurisdiction, you have the right to request <strong>access</strong>, <strong>correction</strong>, <strong>deletion</strong>, <strong>data portability</strong>, <strong>restriction/opt-out</strong> of non-essential analytics, and <strong>non-discrimination</strong> for exercising these rights.
+      </p>
+      <p>
+        To submit a request, email{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline" style="color:#635BFF">{SITE.email}</a> with the subject line <em>"Privacy Data Request"</em>. We respond within <strong>14–30 calendar days</strong> at no cost.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">8. Children’s Privacy &amp; Policy Updates</h2>
+      <p>
+        {SITE.name} is intended for adult online sellers and business operators, not children under 13 (or 16 in the EEA). Any updates to this policy will be posted here with a revised effective date.
+      </p>
+    </section>
+  </article>
+</BaseLayout>

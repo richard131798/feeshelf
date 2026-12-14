@@ -1,0 +1,410 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { MARKETPLACE_BY_ID, fmtUsd } from '../../data/marketplaces';
+import { COMPARISON_BY_SLUG, type ComparisonRecord } from '../../data/comparisons';
+import { GUIDES, type GuideRecord } from '../../data/guides';
+
+export function getStaticPaths() {
+  return GUIDES.map((g) => ({
+    params: { slug: g.slug },
+    props: { g },
+  }));
+}
+
+interface Props {
+  g: GuideRecord;
+}
+
+const { g } = Astro.props;
+const canonicalUrl = `${SITE.url}/guides/${g.slug}/`;
+
+const relatedMarketplaces = g.relatedMarketplaces.map((id) => MARKETPLACE_BY_ID[id]);
+const relatedComparisons = g.relatedComparisons
+  .map((s) => COMPARISON_BY_SLUG[s])
+  .filter((c): c is ComparisonRecord => Boolean(c));
+const otherGuides = GUIDES.filter((other) => other.slug !== g.slug).slice(0, 3);
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: g.title,
+    description: g.metaDescription,
+    url: canonicalUrl,
+    image: `${SITE.url}/og-cover.png`,
+    author: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+    publisher: {
+      '@type': 'Organization',
+      name: SITE.name,
+      url: SITE.url,
+      logo: { '@type': 'ImageObject', url: `${SITE.url}/brand-icon-512.png` },
+    },
+    datePublished: '2026-10-01',
+    dateModified: '2026-12-01',
+    mainEntityOfPage: canonicalUrl,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE.name, item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'Guides', item: `${SITE.url}/guides/` },
+      { '@type': 'ListItem', position: 3, name: g.shortTitle, item: canonicalUrl },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: g.faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+
+const nextSteps = [
+  relatedMarketplaces[0]
+    ? {
+        href: relatedMarketplaces[0].calcPath,
+        label: 'Interactive Calculator',
+        title: `${relatedMarketplaces[0].shortName} Fee Calculator (2026)`,
+        desc: `Plug in your own price, COGS, and shipping to verify ${relatedMarketplaces[0].shortName} fees live.`,
+      }
+    : {
+        href: '/#calculator',
+        label: 'Interactive Calculator',
+        title: 'Compare All 7 Platforms',
+        desc: 'Run side-by-side 2026 payout math across eBay, Etsy, Depop, Mercari, Poshmark, Amazon & Shopify.',
+      },
+  relatedComparisons[0]
+    ? {
+        href: `/compare/${relatedComparisons[0].slug}/`,
+        label: 'Head-to-Head Compare',
+        title: `${relatedComparisons[0].left.shortName} vs ${relatedComparisons[0].right.shortName} Fees`,
+        desc: `Inspect exact $30, $60, and $150 payout gaps (${fmtUsd(relatedComparisons[0].benchmark60.dollarGap)} spread at $60).`,
+      }
+    : {
+        href: '/compare/',
+        label: 'Compare Platforms',
+        title: '12 Marketplace Fee Audits',
+        desc: 'Side-by-side 2026 payout comparisons across all 7 US selling platforms.',
+      },
+  {
+    href: '/extension/',
+    label: 'Free Chrome Extension',
+    title: 'FeeShelf Browser Companion',
+    desc: 'Check live marketplace payouts and reverse target-net list prices while sourcing.',
+  },
+];
+---
+
+<BaseLayout
+  title={g.metaTitle}
+  description={g.metaDescription}
+  canonical={canonicalUrl}
+  pageType="guide"
+  jsonLd={jsonLd}
+  nextSteps={nextSteps}
+>
+  <div style="background: var(--bg-canvas, #F6F9FC); color: var(--ink, #0A2540);">
+    <!-- Article Header -->
+    <section
+      data-track-sec="guide-hero"
+      class="border-b"
+      style="background: linear-gradient(180deg, #FFFFFF 0%, var(--bg-canvas, #F6F9FC) 100%); border-color: var(--border, rgba(10,37,64,0.09));"
+    >
+      <div class="mx-auto max-w-5xl px-4 pt-8 pb-9 sm:px-6 sm:pt-10">
+        <nav aria-label="Breadcrumb" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium" style="color: var(--slate, #425466);">
+          <a href="/" class="hover:underline">FeeShelf</a>
+          <span aria-hidden="true">/</span>
+          <a href="/guides/" class="hover:underline">Guides</a>
+          <span aria-hidden="true">/</span>
+          <span class="font-semibold" style="color: var(--ink, #0A2540);">{g.shortTitle}</span>
+        </nav>
+
+        <div class="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+          <span class="rounded-full px-3 py-1" style="background: rgba(99,91,255,0.10); color: var(--indigo, #635BFF);">
+            {g.category}
+          </span>
+          <span class="font-mono text-[11px] uppercase tracking-wider" style="color: var(--slate, #425466);">
+            {g.updatedLabel} · {g.readMinutes} min read
+          </span>
+        </div>
+
+        <h1 class="mt-3 max-w-4xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl" style="color: var(--ink, #0A2540);">
+          {g.title}
+        </h1>
+
+        <p class="mt-4 max-w-4xl text-sm leading-relaxed sm:text-base" style="color: var(--slate, #425466);">
+          {g.frontProof}
+        </p>
+
+        <!-- Key Metrics Strip -->
+        <div class="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          {g.heroMetrics.map((m) => (
+            <div
+              class="rounded-2xl border p-4"
+              style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.06));"
+            >
+              <div class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--slate, #425466);">
+                {m.label}
+              </div>
+              <div class="tabular mt-1 font-mono text-2xl font-extrabold" style="color: var(--ink, #0A2540);">
+                {m.value}
+              </div>
+              <div class="mt-1 text-xs" style="color: var(--slate, #425466);">
+                {m.note}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Content + Sticky Sidebar -->
+    <div class="mx-auto grid max-w-5xl grid-cols-1 gap-8 px-4 py-10 sm:px-6 lg:grid-cols-12">
+      <article class="space-y-9 lg:col-span-8">
+        <!-- Executive Takeaway -->
+        <div
+          data-track-sec="guide-takeaway"
+          class="rounded-2xl border p-5 sm:p-6"
+          style="background: rgba(0,135,90,0.06); border-color: rgba(0,135,90,0.22);"
+        >
+          <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--emerald, #00875A);">
+            Bottom Line
+          </div>
+          <p class="mt-1.5 text-sm font-semibold leading-relaxed sm:text-base" style="color: var(--ink, #0A2540);">
+            {g.keyTakeaway}
+          </p>
+        </div>
+
+        <!-- Structured Sections -->
+        {g.sections.map((sec) => (
+          <section id={sec.id} data-track-sec={`sec-${sec.id}`} class="space-y-4">
+            <h2 class="text-2xl font-extrabold tracking-tight" style="color: var(--ink, #0A2540);">
+              {sec.heading}
+            </h2>
+
+            {sec.paragraphs.map((p) => (
+              <p class="text-[15px] leading-7" style="color: var(--slate, #425466);">
+                {p}
+              </p>
+            ))}
+
+            {sec.bullets && sec.bullets.length > 0 && (
+              <ul class="space-y-2.5 rounded-2xl border p-5 text-sm leading-relaxed" style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); color: var(--slate, #425466);">
+                {sec.bullets.map((b) => (
+                  <li class="flex items-start gap-2.5">
+                    <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full" style="background: var(--indigo, #635BFF);"></span>
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {sec.table && (
+              <div
+                class="overflow-hidden rounded-2xl border"
+                style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.06));"
+              >
+                <div class="border-b px-4 py-3.5 sm:px-5" style="background: var(--bg-canvas, #F6F9FC); border-color: var(--border, rgba(10,37,64,0.09));">
+                  <div class="text-xs font-bold" style="color: var(--ink, #0A2540);">
+                    {sec.table.caption}
+                  </div>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full min-w-[560px] border-collapse text-left text-xs sm:text-sm">
+                    <thead>
+                      <tr class="border-b text-[11px] font-semibold uppercase tracking-wider" style="border-color: var(--border, rgba(10,37,64,0.09)); color: var(--slate, #425466);">
+                        {sec.table.headers.map((h) => (
+                          <th class="px-4 py-3">{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y" style="border-color: var(--border, rgba(10,37,64,0.07));">
+                      {sec.table.rows.map((row) => (
+                        <tr class="transition hover:bg-slate-50/70">
+                          {row.map((cell, ci) => (
+                            <td
+                              class={`px-4 py-3 ${ci === 0 ? 'font-semibold' : 'tabular font-mono'}`}
+                              style={ci === 0 ? 'color: var(--ink, #0A2540);' : 'color: var(--slate, #425466);'}
+                            >
+                              {cell}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {sec.table.footnote && (
+                  <div class="border-t px-4 py-2.5 text-[11px]" style="background: var(--bg-canvas, #F6F9FC); border-color: var(--border, rgba(10,37,64,0.08)); color: var(--slate, #425466);">
+                    {sec.table.footnote}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {sec.callout && (
+              <div
+                class="rounded-2xl border p-5"
+                style={
+                  sec.callout.tone === 'coral'
+                    ? 'background: rgba(223,27,65,0.06); border-color: rgba(223,27,65,0.22);'
+                    : sec.callout.tone === 'emerald'
+                      ? 'background: rgba(0,135,90,0.06); border-color: rgba(0,135,90,0.22);'
+                      : 'background: rgba(99,91,255,0.06); border-color: rgba(99,91,255,0.22);'
+                }
+              >
+                <div
+                  class="text-xs font-bold uppercase tracking-wider"
+                  style={
+                    sec.callout.tone === 'coral'
+                      ? 'color: var(--coral, #DF1B41);'
+                      : sec.callout.tone === 'emerald'
+                        ? 'color: var(--emerald, #00875A);'
+                        : 'color: var(--indigo, #635BFF);'
+                  }
+                >
+                  {sec.callout.title}
+                </div>
+                <p class="mt-1.5 text-sm leading-relaxed" style="color: var(--ink, #0A2540);">
+                  {sec.callout.body}
+                </p>
+              </div>
+            )}
+          </section>
+        ))}
+
+        <!-- When to Walk Away Block -->
+        <section
+          data-track-sec="guide-walk-away"
+          class="rounded-2xl border p-6"
+          style="background: #FFFFFF; border-color: rgba(223,27,65,0.22); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.06));"
+        >
+          <div class="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold" style="background: rgba(223,27,65,0.09); color: var(--coral, #DF1B41);">
+            When to Walk Away
+          </div>
+          <h2 class="mt-2.5 text-xl font-extrabold tracking-tight" style="color: var(--ink, #0A2540);">
+            {g.walkAwayTitle}
+          </h2>
+          <ul class="mt-4 space-y-2.5 text-sm leading-relaxed" style="color: var(--slate, #425466);">
+            {g.walkAwayBullets.map((b) => (
+              <li class="flex items-start gap-2.5">
+                <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" style="background: var(--coral, #DF1B41);"></span>
+                <span>{b}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <!-- Guide FAQs -->
+        <section data-track-sec="guide-faqs" class="space-y-3">
+          <h2 class="text-xl font-extrabold tracking-tight" style="color: var(--ink, #0A2540);">
+            Frequently Asked Questions
+          </h2>
+          {g.faqs.map((faq, idx) => (
+            <details
+              open={idx === 0}
+              class="rounded-2xl border p-5"
+              style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10));"
+            >
+              <summary class="cursor-pointer list-none font-semibold" style="color: var(--ink, #0A2540);">
+                {faq.q}
+              </summary>
+              <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--slate, #425466);">
+                {faq.a}
+              </p>
+            </details>
+          ))}
+        </section>
+      </article>
+
+      <!-- Sticky Utility Sidebar -->
+      <aside class="space-y-5 lg:col-span-4">
+        <div class="space-y-5 lg:sticky lg:top-6">
+          <!-- Calculator CTA -->
+          <div
+            class="rounded-2xl border p-5"
+            style="background: var(--surface, #FFFFFF); border-color: rgba(99,91,255,0.25); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));"
+          >
+            <div class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--indigo, #635BFF);">
+              Run Your Own Numbers
+            </div>
+            <h3 class="mt-1.5 text-base font-extrabold" style="color: var(--ink, #0A2540);">
+              Test This Math Live on FeeShelf
+            </h3>
+            <p class="mt-1.5 text-xs leading-relaxed" style="color: var(--slate, #425466);">
+              Enter your exact COGS, label weight, sales tax rate, and target profit across all 7 US marketplaces.
+            </p>
+            <a
+              href="/#calculator"
+              class="mt-4 flex w-full items-center justify-center rounded-xl px-4 py-2.5 text-xs font-bold text-white transition hover:opacity-92"
+              style="background: var(--indigo, #635BFF);"
+            >
+              Open 7-Platform Calculator →
+            </a>
+          </div>
+
+          <!-- Related Calculators -->
+          <div class="rounded-2xl border p-5" style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10));">
+            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--slate, #425466);">
+              Calculators Used in This Audit
+            </h3>
+            <div class="mt-3 space-y-2">
+              {relatedMarketplaces.map((m) => (
+                <a
+                  href={m.calcPath}
+                  class="flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition hover:border-indigo-400"
+                  style="border-color: var(--border, rgba(10,37,64,0.09)); color: var(--ink, #0A2540);"
+                >
+                  <span>{m.shortName} Calculator</span>
+                  <span class="font-mono text-[11px]" style="color: var(--indigo, #635BFF);">Open →</span>
+                </a>
+              ))}
+            </div>
+          </div>
+
+          <!-- Related Comparisons -->
+          {relatedComparisons.length > 0 && (
+            <div class="rounded-2xl border p-5" style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10));">
+              <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--slate, #425466);">
+                Related Head-to-Head Audits
+              </h3>
+              <div class="mt-3 space-y-2">
+                {relatedComparisons.map((c) => (
+                  <a
+                    href={`/compare/${c.slug}/`}
+                    class="flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition hover:border-indigo-400"
+                    style="border-color: var(--border, rgba(10,37,64,0.09)); color: var(--ink, #0A2540);"
+                  >
+                    <span>{c.left.shortName} vs {c.right.shortName}</span>
+                    <span class="tabular font-mono text-[11px]" style="color: var(--emerald, #00875A);">
+                      +{fmtUsd(c.benchmark60.dollarGap)}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <!-- More Playbooks -->
+          <div class="rounded-2xl border p-5" style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10));">
+            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--slate, #425466);">
+              More 2026 Seller Playbooks
+            </h3>
+            <div class="mt-3 space-y-2.5">
+              {otherGuides.map((og) => (
+                <a href={`/guides/${og.slug}/`} class="block text-xs font-semibold leading-snug hover:underline" style="color: var(--ink, #0A2540);">
+                  {og.title}
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>

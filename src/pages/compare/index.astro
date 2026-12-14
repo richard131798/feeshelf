@@ -1,0 +1,261 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { DATA_AUDIT_DATE, MARKETPLACES, fmtUsd } from '../../data/marketplaces';
+import { COMPARISONS, type ComparisonGroup } from '../../data/comparisons';
+
+const canonicalUrl = `${SITE.url}/compare/`;
+const GROUPS: ComparisonGroup[] = [
+  'Resale & Apparel',
+  'Handmade & Owned Store',
+  'High-Volume Retail',
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `Marketplace Fee Comparisons (${SITE.year}) | ${SITE.name}`,
+    url: canonicalUrl,
+    description:
+      '12 side-by-side 2026 seller fee comparisons across eBay, Etsy, Poshmark, Mercari, Depop, Amazon & Shopify at $30, $60, and $150.',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE.name, item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'Compare Platforms', item: canonicalUrl },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'Which US resale marketplace has the lowest seller fees in 2026?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'For zero-subscription resale marketplaces, Depop US leads at 0% selling commission + 3.3% + $0.45 processing ($2.59 on a $60 sale with 8% tax), followed by Mercari at a flat 10% ($6.00). For owned-audience brands clearing 10+ monthly orders, Shopify Basic runs 2.9% + $0.30 plus $39/mo.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Why do eBay and Etsy effective fee percentages run higher than their headline rates?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Both eBay (13.6% + $0.40) and Etsy Payments (3.0% + $0.25) calculate percentage fees on the buyer’s state sales tax as well as shipping. In an 8% tax state, eBay’s effective fee on a $60 order hits 15.35% ($9.21), and Etsy Offsite Ads can add an extra 12% to 15%.',
+        },
+      },
+    ],
+  },
+];
+
+const nextSteps = [
+  {
+    href: '/#calculator',
+    label: 'Interactive Engine',
+    title: 'Compare All 7 Platforms Live',
+    desc: 'Enter your own item price, COGS, label cost, and state sales tax to rank net profit side by side.',
+  },
+  {
+    href: '/guides/',
+    label: 'Seller Playbooks',
+    title: '6 Deep 2026 Fee Break-Even Guides',
+    desc: 'Exact math for eBay sales-tax drag, Etsy Offsite Ads, Poshmark weight cutoffs, and Amazon Pro 41-order rule.',
+  },
+  {
+    href: '/extension/',
+    label: 'Chrome Extension',
+    title: 'FeeShelf Browser Companion',
+    desc: 'Calculate exact marketplace payouts and reverse target-net list prices directly while sourcing.',
+  },
+];
+---
+
+<BaseLayout
+  title={`Compare Marketplace Fees (2026) — 12 Audits | ${SITE.name}`}
+  description="12 head-to-head 2026 seller fee comparisons across Depop, Shopify, Mercari, Etsy, eBay, Amazon & Poshmark — audited at $30, $60, and $150 with exact sales-tax drag."
+  canonical={canonicalUrl}
+  pageType="compare-hub"
+  jsonLd={jsonLd}
+  nextSteps={nextSteps}
+>
+  <div style="background: var(--bg-canvas, #F6F9FC); color: var(--ink, #0A2540);">
+    <section
+      data-track-sec="compare-hub-hero"
+      class="border-b"
+      style="background: linear-gradient(180deg, #FFFFFF 0%, var(--bg-canvas, #F6F9FC) 100%); border-color: var(--border, rgba(10,37,64,0.09));"
+    >
+      <div class="mx-auto max-w-6xl px-4 pt-8 pb-9 sm:px-6 sm:pt-10">
+        <nav aria-label="Breadcrumb" class="mb-4 flex items-center gap-2 text-xs font-medium" style="color: var(--slate, #425466);">
+          <a href="/" class="hover:underline">FeeShelf</a>
+          <span aria-hidden="true">/</span>
+          <span class="font-semibold" style="color: var(--ink, #0A2540);">Compare Platforms</span>
+        </nav>
+
+        <div class="max-w-3xl space-y-3">
+          <div class="font-mono text-xs font-semibold uppercase tracking-wider" style="color: var(--indigo, #635BFF);">
+            {DATA_AUDIT_DATE} Verified · 12 Head-to-Head Audits
+          </div>
+          <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl" style="color: var(--ink, #0A2540);">
+            Marketplace Seller Fee Comparisons (2026)
+          </h1>
+          <p class="text-sm leading-relaxed sm:text-base" style="color: var(--slate, #425466);">
+            Every matchup below is computed directly from official 2026 US fee schedules at <strong>$30, $60, and $150</strong> ($0 COGS, $6 seller postage, 8% state sales tax, 20 monthly orders for Shopify Basic). Pick any pair to inspect exact dollar spreads, tax-on-fee drag, and break-even exceptions.
+          </p>
+        </div>
+
+        <!-- Quick jump to all 7 individual calculators -->
+        <div class="mt-6 flex flex-wrap items-center gap-2">
+          <a
+            href="/#calculator"
+            class="rounded-full px-4 py-1.5 text-xs font-bold text-white transition hover:opacity-90"
+            style="background: var(--indigo, #635BFF);"
+          >
+            Open Live 7-Platform Calculator →
+          </a>
+          <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--slate, #425466);">
+            Single-Platform:
+          </span>
+          {MARKETPLACES.map((m) => (
+            <a
+              href={m.calcPath}
+              class="rounded-full border px-3 py-1 text-xs font-semibold transition hover:border-indigo-400"
+              style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.12)); color: var(--ink, #0A2540);"
+            >
+              {m.shortName}
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <div class="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6">
+      {GROUPS.map((group) => {
+        const items = COMPARISONS.filter((c) => c.group === group);
+        return (
+          <section data-track-sec={`group-${group.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} class="space-y-4">
+            <div class="flex items-baseline justify-between border-b pb-2.5" style="border-color: var(--border, rgba(10,37,64,0.09));">
+              <h2 class="text-xl font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+                {group}
+              </h2>
+              <span class="font-mono text-xs" style="color: var(--slate, #425466);">
+                {items.length} Matchups
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {items.map((c) => {
+                const win60 = c.benchmark60.winnerId === c.leftId ? c.benchmark60.leftResult : c.benchmark60.rightResult;
+                const lose60 = c.benchmark60.winnerId === c.leftId ? c.benchmark60.rightResult : c.benchmark60.leftResult;
+                return (
+                  <a
+                    href={`/compare/${c.slug}/`}
+                    class="group flex flex-col justify-between rounded-2xl border p-5 transition hover:-translate-y-0.5"
+                    style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));"
+                  >
+                    <div>
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-lg font-extrabold tracking-tight" style="color: var(--ink, #0A2540);">
+                          {c.left.shortName} <span class="font-normal" style="color: var(--slate, #425466);">vs</span> {c.right.shortName}
+                        </h3>
+                        <span
+                          class="tabular inline-flex items-center gap-1 rounded-full px-3 py-1 font-mono text-xs font-bold"
+                          style="background: rgba(0,135,90,0.10); color: var(--emerald, #00875A);"
+                        >
+                          {c.overallWinner.shortName} +{fmtUsd(c.benchmark60.dollarGap)} @ $60
+                        </span>
+                      </div>
+
+                      <div class="mt-3 grid grid-cols-2 gap-2.5 rounded-xl p-3 text-xs" style="background: var(--bg-canvas, #F6F9FC);">
+                        <div>
+                          <div class="font-semibold" style="color: var(--emerald, #00875A);">
+                            Winner: {win60.marketplace.shortName}
+                          </div>
+                          <div class="tabular mt-0.5 font-mono font-bold" style="color: var(--ink, #0A2540);">
+                            {fmtUsd(win60.netPayout)} net · {fmtUsd(win60.totalFees)} fee
+                          </div>
+                        </div>
+                        <div class="border-l pl-2.5" style="border-color: var(--border, rgba(10,37,64,0.10));">
+                          <div class="font-semibold" style="color: var(--slate, #425466);">
+                            {lose60.marketplace.shortName}
+                          </div>
+                          <div class="tabular mt-0.5 font-mono font-semibold" style="color: var(--slate, #425466);">
+                            {fmtUsd(lose60.netPayout)} net · {fmtUsd(lose60.totalFees)} fee
+                          </div>
+                        </div>
+                      </div>
+
+                      <p class="mt-3 text-xs leading-relaxed sm:text-sm" style="color: var(--slate, #425466);">
+                        {c.decisiveVerdict}
+                      </p>
+                    </div>
+
+                    <div class="mt-4 flex items-center justify-between border-t pt-3 text-xs font-semibold" style="border-color: var(--border, rgba(10,37,64,0.08));">
+                      <span class="tabular font-mono" style="color: var(--slate, #425466);">
+                        $150 spread: {fmtUsd(c.rows[2].dollarGap)}
+                      </span>
+                      <span class="group-hover:underline" style="color: var(--indigo, #635BFF);">
+                        Full $30 / $60 / $150 Audit →
+                      </span>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+
+      <!-- Master 7-Marketplace Quick-Reference Table & Rules -->
+      <section data-track-sec="compare-master-table" class="rounded-2xl border p-5 sm:p-6" style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));">
+        <div class="flex flex-wrap items-baseline justify-between gap-2 pb-4">
+          <div>
+            <h2 class="text-lg font-extrabold tracking-tight" style="color: var(--ink, #0A2540);">
+              2026 US Marketplace Fee Schedule Snapshot (All 7 Channels)
+            </h2>
+            <p class="mt-0.5 text-xs sm:text-sm" style="color: var(--slate, #425466);">
+              Direct comparison of commission, payment processing, tax-on-fee drag, and monthly overhead.
+            </p>
+          </div>
+          <a href="/#calculator" class="text-xs font-bold hover:underline" style="color: var(--indigo, #635BFF);">
+            Test Custom Price &amp; COGS →
+          </a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[600px] border-collapse text-left text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b text-[11px] font-bold uppercase tracking-wider" style="border-color: var(--border, rgba(10,37,64,0.10)); color: var(--slate, #425466);">
+                <th class="py-2.5 pr-4">Platform</th>
+                <th class="py-2.5 pr-4">2026 Headline Rate</th>
+                <th class="py-2.5 pr-4">Taxes Included in Fee?</th>
+                <th class="py-2.5">Primary Hidden Trap</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color: var(--border, rgba(10,37,64,0.08));">
+              {MARKETPLACES.map((m) => (
+                <tr>
+                  <td class="py-2.5 pr-4 font-bold">
+                    <a href={m.calcPath} class="hover:underline" style="color: var(--ink, #0A2540);">{m.name}</a>
+                  </td>
+                  <td class="tabular py-2.5 pr-4 font-mono text-xs" style="color: var(--ink, #0A2540);">{m.headlineRate}</td>
+                  <td class="py-2.5 pr-4 text-xs font-semibold" style={m.taxesIncludedInFeeBase ? 'color: var(--coral, #DF1B41);' : 'color: var(--emerald, #00875A);'}>
+                    {m.taxesIncludedInFeeBase ? 'Yes (Tax-on-Fee Drag)' : 'No (Excludes Tax)'}
+                  </td>
+                  <td class="py-2.5 text-xs" style="color: var(--slate, #425466);">{m.hiddenTrapLabel}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ul class="mt-5 grid grid-cols-1 gap-2.5 border-t pt-4 text-xs sm:grid-cols-3 sm:text-sm" style="border-color: var(--border, rgba(10,37,64,0.08)); color: var(--slate, #425466);">
+          <li><strong style="color: var(--ink, #0A2540);">Apparel &amp; Vintage:</strong> Depop (0% seller fee) beats Poshmark by $9.41 on a $60 item.</li>
+          <li><strong style="color: var(--ink, #0A2540);">Electronics &amp; Sneakers:</strong> eBay ($150+ sneakers at 8% FVF) beats Mercari &amp; Amazon on liquidity.</li>
+          <li><strong style="color: var(--ink, #0A2540);">Repeat Brands (10+ orders/mo):</strong> Shopify Basic ($39/mo) beats Etsy &amp; eBay once organic volume covers fixed cost.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</BaseLayout>

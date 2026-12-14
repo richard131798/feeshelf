@@ -1,0 +1,574 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* Silk Fintech (#03) Exact Design Tokens */
+    --bg-canvas: #F6F9FC;
+    --surface: #FFFFFF;
+    --surface-subtle: #F8FAFD;
+    --ink: #0A2540;
+    --slate: #425466;
+    --muted: #697386;
+    --hairline: rgba(10, 37, 64, 0.08);
+    --hairline-strong: rgba(10, 37, 64, 0.14);
+    --indigo: #635BFF;
+    --indigo-dark: #4B43E6;
+    --indigo-soft: rgba(99, 91, 255, 0.09);
+    --cyan: #00B8D9;
+    --coral: #DF1B41;
+    --coral-soft: #FFF1F4;
+    --coral-border: rgba(223, 27, 65, 0.22);
+    --emerald: #00875A;
+    --emerald-bright: #00B87C;
+    --emerald-soft: #ECFDF5;
+    --emerald-border: rgba(0, 135, 90, 0.2);
+    --amber: #B76E00;
+    --amber-soft: #FFF8EB;
+    --amber-border: rgba(183, 110, 0, 0.22);
+
+    /* Stripe-Grade Layered Elevation Shadows */
+    --shadow-card: 0 13px 27px -5px rgba(50, 50, 93, 0.08), 0 8px 16px -8px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(10, 37, 64, 0.045);
+    --shadow-lift: 0 22px 44px -12px rgba(50, 50, 93, 0.14), 0 10px 20px -10px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(99, 91, 255, 0.18);
+    --shadow-pill: 0 2px 5px -1px rgba(50, 50, 93, 0.12), 0 1px 3px -1px rgba(0, 0, 0, 0.08);
+
+    --radius-xl: 18px;
+    --radius-lg: 14px;
+    --radius-md: 10px;
+    --radius-sm: 8px;
+
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Thin-Core & Subpage Compatibility Tokens */
+    --bg: var(--bg-canvas);
+    --surface-alt: var(--surface-subtle);
+    --accent: var(--indigo);
+    --accent-ink: #FFFFFF;
+    --border: rgba(10, 37, 64, 0.1);
+    --radius: 14px;
+    --bg-ivory: var(--bg-canvas);
+    --bg-paper: var(--surface);
+    --ink-primary: var(--ink);
+    --ink-muted: var(--muted);
+    --accent-sage: var(--emerald);
+    --accent-gold: var(--indigo);
+    --border-warm: var(--border);
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    background-color: var(--bg-canvas);
+    color: var(--ink);
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-display, .font-serif-display {
+    font-family: var(--font-display);
+    color: var(--ink);
+    letter-spacing: -0.025em;
+  }
+}
+
+/* Tabular Monospace Figures */
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Subtle Stripe-style Architectural Dashed Vertical Guide Rails */
+.guide-rails {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  max-width: 1220px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.guide-rails span {
+  border-left: 1px dashed rgba(10, 37, 64, 0.045);
+}
+.guide-rails span:last-child {
+  border-right: 1px dashed rgba(10, 37, 64, 0.045);
+}
+
+/* Animated Silk Aurora Diagonal Header Ribbon */
+.silk-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 380px;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  clip-path: polygon(0 0, 100% 0, 100% 48%, 0 88%);
+  -webkit-clip-path: polygon(0 0, 100% 0, 100% 48%, 0 88%);
+}
+.silk-stage--compact {
+  height: 240px;
+  clip-path: polygon(0 0, 100% 0, 100% 56%, 0 92%);
+  -webkit-clip-path: polygon(0 0, 100% 0, 100% 56%, 0 92%);
+}
+#silkCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.silk-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.34) 55%, rgba(246, 249, 252, 0.78) 100%),
+    radial-gradient(ellipse 68% 85% at 14% 45%, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.32) 55%, transparent 100%);
+}
+
+/* Primary Content Shell */
+.silk-shell {
+  position: relative;
+  z-index: 2;
+  max-width: 1220px;
+  margin: 0 auto;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+/* Top Navigation Bar (Silk Fintech #03) */
+.silk-header {
+  position: relative;
+  z-index: 30;
+  width: 100%;
+}
+.silk-topbar {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 16px 24px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ink);
+  min-width: 0;
+  flex-shrink: 0;
+}
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0A2540 0%, #1F3B63 58%, #635BFF 100%);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 14px -4px rgba(10, 37, 64, 0.36);
+  flex-shrink: 0;
+  transition: transform 0.2s var(--ease-out);
+}
+.brand:hover .brand-mark {
+  transform: translateY(-1px);
+}
+.brand-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.brand-name {
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.brand-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--slate);
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(10, 37, 64, 0.08);
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.silk-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(10, 37, 64, 0.08);
+  padding: 4px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px -6px rgba(50, 50, 93, 0.12);
+}
+.silk-nav-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--slate);
+  padding: 6px 12px;
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+.silk-nav-link:hover {
+  color: var(--ink);
+  background: rgba(10, 37, 64, 0.05);
+}
+.silk-nav-link[aria-current="page"] {
+  color: var(--ink);
+  background: #FFFFFF;
+  box-shadow: var(--shadow-pill);
+}
+
+.silk-pill-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--indigo);
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 8px 15px;
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px -4px rgba(99, 91, 255, 0.45);
+  transition: transform 0.18s var(--ease-out), background-color 0.18s ease, box-shadow 0.18s var(--ease-out);
+}
+.silk-pill-cta:hover {
+  background: var(--indigo-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px -6px rgba(99, 91, 255, 0.55);
+}
+.silk-pill-cta:active {
+  transform: translateY(0);
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(10, 37, 64, 0.08);
+  box-shadow: 0 4px 12px -4px rgba(50, 50, 93, 0.1);
+  font-size: 11.5px;
+  color: var(--slate);
+  font-weight: 600;
+}
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--emerald-bright);
+  box-shadow: 0 0 0 0 rgba(0, 184, 124, 0.45);
+  animation: silk-pulse 2.2s infinite;
+  flex-shrink: 0;
+}
+@keyframes silk-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(0, 184, 124, 0.5); }
+  70% { box-shadow: 0 0 0 7px rgba(0, 184, 124, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 184, 124, 0); }
+}
+
+/* Stripe-Grade Flagship Cards */
+.silk-card,
+.ui-card,
+.paper-card {
+  background: var(--surface);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  border: 1px solid rgba(10, 37, 64, 0.05);
+  min-width: 0;
+}
+.silk-card-hover,
+.ui-card:hover,
+.paper-card:hover {
+  transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), border-color 0.2s ease;
+}
+.silk-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+  border-color: rgba(99, 91, 255, 0.22);
+}
+
+.ui-btn-primary {
+  background: var(--indigo);
+  color: #FFFFFF;
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px -3px rgba(99, 91, 255, 0.4);
+  transition: transform 0.18s var(--ease-out), background-color 0.18s ease, box-shadow 0.18s ease;
+}
+.ui-btn-primary:hover {
+  background: var(--indigo-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -5px rgba(99, 91, 255, 0.48);
+}
+
+.silk-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--indigo);
+}
+.silk-eyebrow-bar {
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--indigo), var(--cyan));
+}
+
+/* Action Buttons (Frosted White Pill) */
+.silk-action-btn {
+  appearance: none;
+  border: 1px solid rgba(10, 37, 64, 0.12);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 6px -2px rgba(10, 37, 64, 0.08);
+  transition: transform 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out), border-color 0.18s ease, background 0.18s ease;
+  white-space: nowrap;
+}
+.silk-action-btn:hover {
+  border-color: rgba(99, 91, 255, 0.4);
+  background: #FFFFFF;
+  color: var(--indigo-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -4px rgba(50, 50, 93, 0.15);
+}
+.silk-action-btn:active {
+  transform: translateY(0);
+}
+
+/* Range Slider (Exact Silk Fintech Slider) */
+input[type="range"].silk-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--indigo) 0%,
+    var(--indigo) var(--pct, 12%),
+    rgba(10, 37, 64, 0.1) var(--pct, 12%),
+    rgba(10, 37, 64, 0.1) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"].silk-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2.5px solid var(--indigo);
+  box-shadow: 0 3px 10px rgba(99, 91, 255, 0.35), 0 1px 3px rgba(10, 37, 64, 0.15);
+  transition: transform 0.15s var(--ease-out);
+}
+input[type="range"].silk-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+input[type="range"].silk-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2.5px solid var(--indigo);
+  box-shadow: 0 3px 10px rgba(99, 91, 255, 0.35);
+}
+
+/* Deep Navy Waterfall Audit Strip */
+.waterfall-card {
+  background: linear-gradient(135deg, #0A2540 0%, #102F52 60%, #173B68 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-xl);
+  padding: 18px 20px;
+  box-shadow: 0 18px 34px -10px rgba(10, 37, 64, 0.32);
+  position: relative;
+  overflow: hidden;
+}
+.waterfall-card::after {
+  content: '';
+  position: absolute;
+  top: -60px;
+  right: -40px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 91, 255, 0.35) 0%, rgba(0, 212, 255, 0.14) 45%, transparent 72%);
+  pointer-events: none;
+}
+
+/* Tax-on-Fee X-Ray Coral Box */
+.xray-box {
+  background: linear-gradient(180deg, #FFF5F7 0%, #FFF9FA 100%);
+  border: 1px solid var(--coral-border);
+  border-radius: var(--radius-lg);
+  padding: 13px 14px;
+}
+
+/* Floating Toast */
+.silk-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(18px);
+  background: var(--ink);
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 9px 16px;
+  border-radius: 999px;
+  box-shadow: 0 14px 30px -6px rgba(10, 37, 64, 0.42);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s var(--ease-out);
+  z-index: 60;
+  white-space: nowrap;
+}
+.silk-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Sticky Mobile Summary Bar */
+.sticky-mobile-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 45;
+  background: rgba(10, 37, 64, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 10px 14px;
+  box-shadow: 0 16px 34px -8px rgba(10, 37, 64, 0.5);
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* View Transitions & Glass Helpers */
+@view-transition {
+  navigation: auto;
+}
+.hud-glass {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(10, 37, 64, 0.08);
+  box-shadow: var(--shadow-card);
+}
+.spring-press {
+  transition: transform 200ms var(--ease-spring), filter 160ms ease, background-color 160ms ease;
+}
+.spring-press:active {
+  transform: scale(0.97);
+}
+
+/* Embed Mode Overrides */
+html.is-embed .silk-stage,
+html.is-embed .guide-rails,
+html.is-embed .sticky-mobile-bar,
+html.is-embed .embed-hide {
+  display: none !important;
+}
+html.is-embed body {
+  background: #F6F9FC;
+}
+
+@media (max-width: 1023px) {
+  .silk-nav {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  body {
+    padding-bottom: 84px;
+  }
+  .sticky-mobile-bar.is-active {
+    display: flex;
+  }
+}
+
+@media (max-width: 640px) {
+  .silk-pill-cta {
+    display: none !important;
+  }
+  .silk-stage {
+    height: 290px;
+    clip-path: polygon(0 0, 100% 0, 100% 62%, 0 88%);
+    -webkit-clip-path: polygon(0 0, 100% 0, 100% 62%, 0 88%);
+  }
+  .silk-shell {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .silk-topbar {
+    padding: 12px 14px 10px;
+  }
+  .brand-tag {
+    display: none;
+  }
+  .silk-toast {
+    bottom: 74px;
+  }
+}
+
+@media print {
+  header, footer, nav, .silk-stage, .guide-rails, .sticky-mobile-bar, .no-print, button, select, input[type="search"] {
+    display: none !important;
+  }
+  html, body {
+    background: #FFFFFF !important;
+    color: #0A2540 !important;
+  }
+}

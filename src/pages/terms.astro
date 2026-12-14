@@ -1,0 +1,103 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import { DATA_AUDIT_DATE } from '../data/marketplaces';
+
+const effectiveDate = 'December 12, 2026';
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Terms of Service', item: `${SITE.url}/terms/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={`Terms of Service | ${SITE.name}`}
+  description={`Terms of Service for ${SITE.name} (${SITE.domain}) and the FeeShelf Chrome Extension, covering free usage, fee-estimation disclaimers, affiliate disclosures, and limitation of liability.`}
+  jsonLd={breadcrumbLd}
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6 space-y-8 text-sm leading-relaxed" style="color:#425466">
+    <header class="border-b pb-6 space-y-2" style="border-color:rgba(10,37,64,0.10)">
+      <p class="font-mono text-xs font-bold uppercase tracking-wider" style="color:#635BFF">Legal Agreement</p>
+      <h1 class="text-3xl font-extrabold tracking-tight" style="color:#0A2540">Terms of Service</h1>
+      <p class="text-xs" style="color:#64748B">
+        Effective Date: {effectiveDate} · Applies to {SITE.name} ({SITE.domain}) &amp; FeeShelf Chrome Extension
+      </p>
+    </header>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">1. Acceptance of Terms</h2>
+      <p>
+        By accessing <strong>{SITE.domain}</strong>, using our read-only MCP endpoint (<code>/mcp</code>), or installing the <strong>FeeShelf Chrome Extension</strong>, you agree to these Terms of Service along with our{' '}
+        <a href="/privacy/" class="font-semibold underline" style="color:#635BFF">Privacy Policy</a> and{' '}
+        <a href="/refund/" class="font-semibold underline" style="color:#635BFF">Disclosure &amp; Refund Policy</a>. If you do not agree, discontinue use immediately.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">2. Free Service Scope &amp; License Grant</h2>
+      <p>
+        {SITE.name} provides free browser-based marketplace fee calculators, cross-platform payout comparisons, seller guides, a read-only MCP server, and a Manifest V3 Chrome Extension with no account registration required.
+      </p>
+      <p>
+        You are granted a free, non-exclusive, revocable license to use {SITE.name} for personal or commercial reselling, sourcing, and internal pricing workflows. You may not clone, bulk-scrape, repackage, or republish {SITE.name}’s site design, comparison tables, or Chrome Extension source code as a competing product.
+      </p>
+    </section>
+
+    <section class="rounded-2xl border p-5 space-y-2.5" style="background:#FFFBEB;border-color:#FDE68A;color:#78350F">
+      <h2 class="text-base font-extrabold">3. Fee-Estimation &amp; Non-Affiliation Disclaimer</h2>
+      <p>
+        <strong>Estimates Only — Official Invoices Govern:</strong> While {SITE.name} audits US seller schedules as of <strong>{DATA_AUDIT_DATE}</strong>, marketplace fee structures change without notice and vary by seller tier, Store subscription, international buyer surcharges, currency conversion, promotional credits, below-standard account penalties, dimensional shipping adjustments, and state tax rounding. <strong>Always verify final deductions against your official marketplace seller statement before making high-volume inventory commitments.</strong>
+      </p>
+      <p>
+        <strong>No Financial or Tax Advice:</strong> {SITE.name} provides estimation utilities only and does not provide accounting, legal, or tax advice.
+      </p>
+      <p>
+        <strong>Independent Tool:</strong> {SITE.name} is an independent utility and is not affiliated with, endorsed by, or sponsored by eBay Inc., Etsy Inc., Poshmark Inc., Mercari Inc., Depop Ltd., Amazon.com Inc., or Shopify Inc. All platform trademarks belong to their respective owners.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">4. Reader-Supported Links &amp; Third-Party Vendors</h2>
+      <p>
+        Core calculators and the Chrome Extension are provided free of charge. {SITE.name} may include contextual ads or partner/affiliate links routed via <code>/api/go</code> (marked <code>rel="sponsored nofollow"</code>). Any account signup, subscription, or purchase you make on a third-party marketplace or shipping platform is governed exclusively by that vendor’s terms and refund policies.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">5. Acceptable Use &amp; Enforcement</h2>
+      <p>You agree not to:</p>
+      <ul class="list-disc pl-5 space-y-1.5">
+        <li>Send automated abusive traffic or exceed rate limits on <code>/mcp</code> or site endpoints.</li>
+        <li>Attempt to bypass security controls, probe administrative endpoints, or inject malicious payloads.</li>
+        <li>Redistribute modified versions of the FeeShelf Chrome Extension under our name or logo.</li>
+      </ul>
+      <p>
+        We reserve the right to block abusive IPs or restrict access upon confirmed breach. Appeals or questions may be sent to{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline" style="color:#635BFF">{SITE.email}</a>.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">6. Disclaimer of Warranties &amp; Limitation of Liability</h2>
+      <p>
+        <strong>“AS IS” Provision:</strong> To the maximum extent permitted by law, {SITE.name} and the FeeShelf Chrome Extension are provided <strong>“AS IS” and “AS AVAILABLE”</strong> without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, non-infringement, or uninterrupted accuracy.
+      </p>
+      <p>
+        <strong>Limitation of Liability:</strong> To the fullest extent permitted by applicable law, {SITE.name} and its operators shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including lost resale profits, mispriced inventory, marketplace account fees, or tax underpayments. Our total aggregate liability for any claim arising from your use of {SITE.name} shall not exceed <strong>$10.00 USD</strong> (or the total amount you directly paid to {SITE.name} in the preceding 12 months, whichever is greater).
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">7. Updates &amp; Contact</h2>
+      <p>
+        We may revise these Terms as marketplace rules or site features evolve, reflected by the effective date above. For legal inquiries, contact{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline" style="color:#635BFF">{SITE.email}</a>.
+      </p>
+    </section>
+  </article>
+</BaseLayout>

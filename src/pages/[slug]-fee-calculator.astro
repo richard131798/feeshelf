@@ -1,0 +1,631 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import FeeShelfCalculator from '../components/FeeShelfCalculator.astro';
+import { SITE } from '../config/site';
+import {
+  DATA_AUDIT_DATE,
+  MARKETPLACES,
+  calculateMarketplaceFee,
+  fmtUsd,
+  type MarketplaceSpec,
+} from '../data/marketplaces';
+import { getComparisonsForMarketplace } from '../data/comparisons';
+import { getGuidesForMarketplace } from '../data/guides';
+import { buildHreflang, localizedCalcPath } from '../lib/i18n';
+
+export function getStaticPaths() {
+  return MARKETPLACES.map((m) => ({
+    params: { slug: m.slug },
+    props: { m },
+  }));
+}
+
+interface Props {
+  m: MarketplaceSpec;
+}
+
+const { m } = Astro.props;
+const canonicalUrl = `${SITE.url}${m.calcPath}`;
+const hreflangLinks = buildHreflang(
+  m.calcPath,
+  localizedCalcPath('ja', m.slug),
+  localizedCalcPath('es', m.slug)
+);
+
+const WORKED_PRICES = [25, 60, 120, 250] as const;
+const workedRows = WORKED_PRICES.map((price) => ({
+  price,
+  res: calculateMarketplaceFee(m, {
+    salePrice: price,
+    buyerShipping: 0,
+    sellerShippingCost: 6,
+    cogs: 0,
+    salesTaxPct: 8,
+    monthlyOrders: 20,
+  }),
+}));
+
+const sample60 = workedRows[1].res;
+const relatedComparisons = getComparisonsForMarketplace(m.id);
+const relatedGuides = getGuidesForMarketplace(m.id);
+const otherMarketplaces = MARKETPLACES.filter((x) => x.id !== m.id);
+
+const hasGoAffiliate = SITE.defaultAffiliates.some((a) => a.slug === m.slug && a.enabled);
+const officialCtaHref = hasGoAffiliate ? `/api/go?p=${m.slug}&pos=calc_schedule` : m.officialUrl;
+
+const pageTitle = `${m.shortName} Fee Calculator (2026) — Fees, Profit & Payout`;
+const pageDesc = `Calculate exact 2026 ${m.shortName} seller fees (${m.headlineRate}). On a $60 sale (8% tax, $6 ship), ${m.shortName} takes ${fmtUsd(sample60.totalFees)} (${sample60.effectiveFeePct.toFixed(2)}%) and nets ${fmtUsd(sample60.netPayout)}.`;
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: `${m.shortName} Fee Calculator (${SITE.year})`,
+    url: canonicalUrl,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description: pageDesc,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE.name, item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: `${m.shortName} Fee Calculator`, item: canonicalUrl },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: m.faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+
+const nextSteps = [
+  relatedComparisons[0]
+    ? {
+        href: `/compare/${relatedComparisons[0].slug}/`,
+        label: 'Head-to-Head Compare',
+        title: `${relatedComparisons[0].left.shortName} vs ${relatedComparisons[0].right.shortName} Fees`,
+        desc: `See exact $30, $60, and $150 net payout gaps (${fmtUsd(relatedComparisons[0].benchmark60.dollarGap)} spread at $60).`,
+      }
+    : {
+        href: '/compare/',
+        label: 'Compare Platforms',
+        title: '12 Marketplace Fee Comparisons',
+        desc: 'Side-by-side 2026 net payouts across all 7 US selling platforms.',
+      },
+  relatedGuides[0]
+    ? {
+        href: `/guides/${relatedGuides[0].slug}/`,
+        label: 'Seller Playbook',
+        title: relatedGuides[0].shortTitle,
+        desc: relatedGuides[0].keyTakeaway.slice(0, 125) + '…',
+      }
+    : {
+        href: '/guides/',
+        label: 'Seller Playbooks',
+        title: '2026 Fee & Break-Even Guides',
+        desc: 'Worked tables for tax drag, Offsite Ads, weight cutoffs, and reverse pricing.',
+      },
+  {
+    href: '/extension/',
+    label: 'Free Chrome Extension',
+    title: 'FeeShelf Browser Companion',
+    desc: 'Check live net profit and reverse list prices directly on eBay, Etsy, Poshmark, and Depop listings.',
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonical={canonicalUrl}
+  hreflangLinks={hreflangLinks}
+  pageType="calculator"
+  jsonLd={jsonLd}
+  nextSteps={nextSteps}
+>
+  <div style="background: var(--bg-canvas, #F6F9FC); color: var(--ink, #0A2540);">
+    <!-- Header Band -->
+    <section
+      data-track-sec="calc-hero"
+      class="relative overflow-hidden border-b"
+      style="background: linear-gradient(180deg, #FFFFFF 0%, var(--bg-canvas, #F6F9FC) 100%); border-color: var(--border, rgba(10,37,64,0.09));"
+    >
+      <div
+        class="pointer-events-none absolute inset-x-0 -top-24 h-48 opacity-40"
+        style={`background: radial-gradient(65% 100% at 15% 0%, ${m.accentColor}22 0%, transparent 70%), radial-gradient(50% 90% at 85% 0%, rgba(99,91,255,0.14) 0%, transparent 70%);`}
+      ></div>
+      <div class="relative mx-auto max-w-6xl px-4 pt-8 pb-8 sm:px-6 sm:pt-10">
+        <nav aria-label="Breadcrumb" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium" style="color: var(--slate, #425466);">
+          <a href="/" class="hover:underline">FeeShelf</a>
+          <span aria-hidden="true">/</span>
+          <a href="/compare/" class="hover:underline">Fee Calculators</a>
+          <span aria-hidden="true">/</span>
+          <span class="font-semibold" style="color: var(--ink, #0A2540);">{m.name}</span>
+        </nav>
+
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div class="max-w-3xl space-y-3">
+            <div class="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+              <span
+                class="inline-flex items-center gap-1.5 rounded-full px-3 py-1"
+                style={`background: ${m.accentColor}16; color: ${m.accentColor};`}
+              >
+                <span class="h-1.5 w-1.5 rounded-full" style={`background: ${m.accentColor};`}></span>
+                {m.badgeText}
+              </span>
+              <span class="font-mono text-[11px] uppercase tracking-wider" style="color: var(--slate, #425466);">
+                {DATA_AUDIT_DATE} Verified · {m.headlineRate}
+              </span>
+            </div>
+            <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl" style="color: var(--ink, #0A2540);">
+              {m.shortName} Fee Calculator (2026)
+            </h1>
+            <p class="text-sm leading-relaxed sm:text-base" style="color: var(--slate, #425466);">
+              {m.uniqueIntro}
+            </p>
+          </div>
+
+          <div
+            class="flex shrink-0 flex-col gap-2 rounded-2xl border p-4 sm:min-w-[260px]"
+            style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));"
+          >
+            <div class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--slate, #425466);">
+              $60 Sale Snapshot (8% Tax · $6 Ship)
+            </div>
+            <div class="flex items-baseline justify-between gap-4">
+              <div>
+                <div class="text-xs" style="color: var(--slate, #425466);">Net Payout</div>
+                <div class="tabular font-mono text-2xl font-extrabold" style="color: var(--emerald, #00875A);">
+                  {fmtUsd(sample60.netPayout)}
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-xs" style="color: var(--slate, #425466);">Total Fee</div>
+                <div class="tabular font-mono text-lg font-bold" style="color: var(--ink, #0A2540);">
+                  {fmtUsd(sample60.totalFees)}
+                </div>
+                <div class="tabular font-mono text-[11px]" style="color: var(--slate, #425466);">
+                  {sample60.effectiveFeePct.toFixed(2)}% eff.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Interactive Calculator -->
+    <section id="calculator" data-track-sec="interactive-calculator" class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <FeeShelfCalculator defaultPlatform={m.id} />
+    </section>
+
+    <!-- Worked Payout Table ($25 / $60 / $120 / $250) -->
+    <section data-track-sec="worked-payouts" class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <div
+        class="overflow-hidden rounded-2xl border"
+        style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));"
+      >
+        <div class="flex flex-col gap-2 border-b px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6" style="border-color: var(--border, rgba(10,37,64,0.09));">
+          <div>
+            <h2 class="text-xl font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+              {m.shortName} Net Payout Table at $25, $60, $120 &amp; $250
+            </h2>
+            <p class="mt-1 text-xs sm:text-sm" style="color: var(--slate, #425466);">
+              Exact 2026 fee breakdown assuming $0 buyer shipping, $6.00 seller label cost, $0 COGS, 8% state sales tax{m.id === 'shopify' ? ', and 20 orders/month ($39/mo Basic split)' : ''}.
+            </p>
+          </div>
+          <a
+            href={officialCtaHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
+            style="background: rgba(99,91,255,0.09); color: var(--indigo, #635BFF);"
+          >
+            Open {m.shortName} Seller Page →
+          </a>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[620px] border-collapse text-left text-sm">
+            <thead>
+              <tr class="border-b text-[11px] font-semibold uppercase tracking-wider" style="background: var(--bg-canvas, #F6F9FC); border-color: var(--border, rgba(10,37,64,0.09)); color: var(--slate, #425466);">
+                <th class="px-5 py-3.5">Sale Price</th>
+                <th class="px-4 py-3.5">Buyer Total (8% Tax)</th>
+                <th class="px-4 py-3.5">Total {m.shortName} Fees</th>
+                <th class="px-4 py-3.5">Effective Fee %</th>
+                <th class="px-4 py-3.5">Tax-on-Fee Drag</th>
+                <th class="px-5 py-3.5 text-right">Net Payout (After $6 Ship)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color: var(--border, rgba(10,37,64,0.07));">
+              {workedRows.map(({ price, res }) => (
+                <tr class="transition hover:bg-slate-50/70">
+                  <td class="tabular px-5 py-3.5 font-mono font-bold" style="color: var(--ink, #0A2540);">
+                    {fmtUsd(price)}
+                  </td>
+                  <td class="tabular px-4 py-3.5 font-mono" style="color: var(--slate, #425466);">
+                    {fmtUsd(res.buyerTotalWithTax)}
+                  </td>
+                  <td class="tabular px-4 py-3.5 font-mono font-semibold" style="color: var(--coral, #DF1B41);">
+                    -{fmtUsd(res.totalFees)}
+                  </td>
+                  <td class="tabular px-4 py-3.5 font-mono" style="color: var(--ink, #0A2540);">
+                    {res.effectiveFeePct.toFixed(2)}%
+                  </td>
+                  <td class="tabular px-4 py-3.5 font-mono" style={res.taxFeeDrag > 0 ? 'color: var(--coral, #DF1B41);' : 'color: var(--emerald, #00875A);'}>
+                    {res.taxFeeDrag > 0 ? fmtUsd(res.taxFeeDrag) : '$0.00'}
+                  </td>
+                  <td class="tabular px-5 py-3.5 text-right font-mono text-base font-extrabold" style="color: var(--emerald, #00875A);">
+                    {fmtUsd(res.netPayout)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Official 2026 Fee Schedule & Category Table -->
+    <section data-track-sec="fee-schedule" class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div
+          class="overflow-hidden rounded-2xl border lg:col-span-2"
+          style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));"
+        >
+          <div class="border-b px-5 py-5 sm:px-6" style="border-color: var(--border, rgba(10,37,64,0.09));">
+            <h2 class="text-xl font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+              Official 2026 {m.shortName} Fee Schedule &amp; Category Rates
+            </h2>
+            <p class="mt-1 text-xs sm:text-sm" style="color: var(--slate, #425466);">
+              Source:{' '}
+              <a
+                href={m.officialPolicyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-semibold underline decoration-dotted underline-offset-4"
+                style="color: var(--indigo, #635BFF);"
+              >
+                {m.officialPolicyLabel}
+              </a>
+            </p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr class="border-b text-[11px] font-semibold uppercase tracking-wider" style="background: var(--bg-canvas, #F6F9FC); border-color: var(--border, rgba(10,37,64,0.09)); color: var(--slate, #425466);">
+                  <th class="px-5 py-3">Category / Tier</th>
+                  <th class="px-4 py-3">2026 Rate</th>
+                  <th class="px-5 py-3">Policy Detail</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y" style="border-color: var(--border, rgba(10,37,64,0.07));">
+                {m.categoryNotes.map((row) => (
+                  <tr>
+                    <td class="px-5 py-3.5 font-semibold" style="color: var(--ink, #0A2540);">{row.category}</td>
+                    <td class="tabular whitespace-nowrap px-4 py-3.5 font-mono text-xs font-bold" style="color: var(--indigo, #635BFF);">{row.rate}</td>
+                    <td class="px-5 py-3.5 text-xs leading-relaxed sm:text-sm" style="color: var(--slate, #425466);">{row.note}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside
+          class="flex flex-col justify-between rounded-2xl border p-5 sm:p-6"
+          style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));"
+        >
+          <div class="space-y-4">
+            <h3 class="text-base font-bold" style="color: var(--ink, #0A2540);">
+              {m.shortName} Fee Mechanics at a Glance
+            </h3>
+            <dl class="space-y-3 text-xs sm:text-sm">
+              <div class="flex items-start justify-between gap-3 border-b pb-2.5" style="border-color: var(--border, rgba(10,37,64,0.08));">
+                <dt style="color: var(--slate, #425466);">Fees on Sales Tax</dt>
+                <dd class="font-mono font-bold" style={m.taxesIncludedInFeeBase ? 'color: var(--coral, #DF1B41);' : 'color: var(--emerald, #00875A);'}>
+                  {m.taxesIncludedInFeeBase ? 'Yes (Tax Drag)' : 'No ($0.00)'}
+                </dd>
+              </div>
+              <div class="flex items-start justify-between gap-3 border-b pb-2.5" style="border-color: var(--border, rgba(10,37,64,0.08));">
+                <dt style="color: var(--slate, #425466);">Fees on Buyer Ship</dt>
+                <dd class="font-mono font-bold" style="color: var(--ink, #0A2540);">
+                  {m.shippingIncludedInFeeBase ? 'Included' : 'Excluded'}
+                </dd>
+              </div>
+              <div class="flex items-start justify-between gap-3 border-b pb-2.5" style="border-color: var(--border, rgba(10,37,64,0.08));">
+                <dt style="color: var(--slate, #425466);">Monthly Subscription</dt>
+                <dd class="tabular font-mono font-bold" style="color: var(--ink, #0A2540);">
+                  {m.monthlySubUsd > 0 ? `$${m.monthlySubUsd}/mo` : '$0/mo'}
+                </dd>
+              </div>
+              <div class="flex items-start justify-between gap-3 border-b pb-2.5" style="border-color: var(--border, rgba(10,37,64,0.08));">
+                <dt style="color: var(--slate, #425466);">Payout Speed</dt>
+                <dd class="text-right font-medium" style="color: var(--ink, #0A2540);">{m.payoutSpeed}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--slate, #425466);">Traffic Source</dt>
+                <dd class="mt-1 font-medium" style="color: var(--ink, #0A2540);">{m.trafficModel}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <a
+            href={m.officialPolicyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mt-5 inline-flex items-center justify-center rounded-xl border px-4 py-2.5 text-xs font-semibold transition hover:opacity-85"
+            style="border-color: var(--border, rgba(10,37,64,0.14)); color: var(--ink, #0A2540);"
+          >
+            Read Official {m.shortName} Policy ↗
+          </a>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Hidden Fee Trap & Who Should Skip -->
+    <section data-track-sec="traps-and-skip" class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div
+          class="rounded-2xl border p-6"
+          style="background: #FFFFFF; border-color: rgba(223,27,65,0.22); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));"
+        >
+          <div class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold" style="background: rgba(223,27,65,0.09); color: var(--coral, #DF1B41);">
+            Hidden Margin Trap
+          </div>
+          <h2 class="mt-3 text-lg font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+            {m.hiddenTrapLabel}
+          </h2>
+          <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--slate, #425466);">
+            {m.hiddenTrapDetail}
+          </p>
+          <ul class="mt-3.5 list-disc pl-5 space-y-1.5 text-xs leading-relaxed" style="color: var(--slate, #425466);">
+            <li><strong style="color: var(--ink, #0A2540);">Sales-tax fee base:</strong> {m.taxesIncludedInFeeBase ? 'Includes buyer state sales tax (creates hidden tax-on-fee drag).' : 'Excludes buyer state sales tax ($0.00 tax-on-fee drag).'}</li>
+            <li><strong style="color: var(--ink, #0A2540);">Payout cadence:</strong> {m.payoutSpeed}.</li>
+            <li><strong style="color: var(--ink, #0A2540);">Buyer demand profile:</strong> {m.trafficModel}.</li>
+          </ul>
+        </div>
+
+        <div
+          class="rounded-2xl border p-6"
+          style="background: #FFFFFF; border-color: rgba(10,37,64,0.12); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));"
+        >
+          <div class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold" style="background: rgba(10,37,64,0.07); color: var(--ink, #0A2540);">
+            When to Walk Away
+          </div>
+          <h2 class="mt-3 text-lg font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+            Who Should Skip {m.shortName}
+          </h2>
+          <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--slate, #425466);">
+            {m.whoShouldSkip}
+          </p>
+          <div class="mt-4 rounded-xl px-4 py-3 text-xs leading-relaxed" style="background: rgba(0,135,90,0.07); color: var(--ink, #0A2540);">
+            <strong style="color: var(--emerald, #00875A);">Best Fit:</strong> {m.bestFor}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Related Head-to-Head Comparisons, Guides & Chrome Extension -->
+    <section data-track-sec="related-compare-guides" class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div class="space-y-4 lg:col-span-2">
+          <div class="flex items-baseline justify-between">
+            <h2 class="text-xl font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+              Compare {m.shortName} Head-to-Head
+            </h2>
+            <a href="/compare/" class="text-xs font-semibold hover:underline" style="color: var(--indigo, #635BFF);">
+              All 12 Comparisons →
+            </a>
+          </div>
+          <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            {relatedComparisons.map((c) => {
+              const opponent = c.leftId === m.id ? c.right : c.left;
+              const thisWins = c.overallWinnerId === m.id;
+              return (
+                <a
+                  href={`/compare/${c.slug}/`}
+                  class="group flex flex-col justify-between rounded-2xl border p-4 transition hover:-translate-y-0.5"
+                  style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.06));"
+                >
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-bold" style="color: var(--ink, #0A2540);">
+                        {m.shortName} vs {opponent.shortName}
+                      </span>
+                      <span
+                        class="tabular rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold"
+                        style={thisWins ? 'background: rgba(0,135,90,0.10); color: var(--emerald, #00875A);' : 'background: rgba(99,91,255,0.10); color: var(--indigo, #635BFF);'}
+                      >
+                        {c.overallWinner.shortName} +{fmtUsd(c.benchmark60.dollarGap)} @ $60
+                      </span>
+                    </div>
+                    <p class="mt-2 text-xs leading-relaxed" style="color: var(--slate, #425466);">
+                      {c.decisiveVerdict.slice(0, 125)}…
+                    </p>
+                  </div>
+                  <div class="mt-3 text-xs font-semibold group-hover:underline" style="color: var(--indigo, #635BFF);">
+                    See $30 / $60 / $150 Audit →
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <h2 class="text-xl font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+            Related Playbooks
+          </h2>
+          <div class="space-y-3">
+            {relatedGuides.map((g) => (
+              <a
+                href={`/guides/${g.slug}/`}
+                class="block rounded-2xl border p-4 transition hover:-translate-y-0.5"
+                style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10));"
+              >
+                <div class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--indigo, #635BFF);">
+                  {g.category} · {g.readMinutes} min
+                </div>
+                <div class="mt-1 text-sm font-bold leading-snug" style="color: var(--ink, #0A2540);">
+                  {g.title}
+                </div>
+              </a>
+            ))}
+          </div>
+
+          <div
+            class="rounded-2xl border p-5"
+            style="background: linear-gradient(135deg, #0A2540 0%, #173459 100%); border-color: rgba(99,91,255,0.35); color: #FFFFFF;"
+          >
+            <div class="font-mono text-[11px] font-semibold uppercase tracking-wider" style="color: #A5B4FC;">
+              Free Browser Utility
+            </div>
+            <h3 class="mt-1.5 text-base font-bold text-white">
+              Check {m.shortName} Fees Inside Any Tab
+            </h3>
+            <p class="mt-1.5 text-xs leading-relaxed text-slate-300">
+              Install the zero-permission FeeShelf Chrome Extension to compare all 7 platforms and compute reverse target-net list prices while sourcing.
+            </p>
+            <a
+              href="/extension/"
+              class="mt-4 inline-flex items-center rounded-xl px-4 py-2 text-xs font-bold text-white transition hover:opacity-90"
+              style="background: var(--indigo, #635BFF);"
+            >
+              Get FeeShelf Extension →
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ & Other Calculators -->
+    <section data-track-sec="faq" class="mx-auto max-w-6xl px-4 pt-6 pb-14 sm:px-6">
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        <div class="space-y-3 lg:col-span-2">
+          <h2 class="text-xl font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+            {m.shortName} Fee Frequently Asked Questions
+          </h2>
+          {m.faqs.map((faq, idx) => (
+            <details
+              open={idx === 0}
+              class="rounded-2xl border p-5"
+              style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10));"
+            >
+              <summary class="cursor-pointer list-none font-semibold" style="color: var(--ink, #0A2540);">
+                {faq.q}
+              </summary>
+              <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--slate, #425466);">
+                {faq.a}
+              </p>
+            </details>
+          ))}
+        </div>
+
+        <div
+          class="h-fit rounded-2xl border p-5"
+          style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10));"
+        >
+          <h3 class="text-sm font-bold uppercase tracking-wider" style="color: var(--slate, #425466);">
+            Other 2026 Fee Calculators
+          </h3>
+          <div class="mt-3 flex flex-col gap-2">
+            {otherMarketplaces.map((other) => (
+              <a
+                href={other.calcPath}
+                class="flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition hover:border-indigo-400"
+                style="border-color: var(--border, rgba(10,37,64,0.09)); color: var(--ink, #0A2540);"
+              >
+                <span>{other.shortName} Fee Calculator</span>
+                <span class="font-mono text-[11px]" style="color: var(--slate, #425466);">{other.badgeText}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- Zero-Popup Fee-Hike Alert & Chrome Store Notify Strip -->
+    <section data-track-sec="plat_fee_alert" class="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+      <div class="rounded-2xl border bg-white p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4" style="border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));">
+        <div class="space-y-1">
+          <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--indigo, #635BFF);">
+            2026 {m.shortName} Rate-Change Alerts · Zero Spam
+          </div>
+          <p class="text-sm font-semibold" style="color: var(--ink, #0A2540);">
+            Get notified when {m.shortName} updates seller fees or when our Chrome Web Store extension launches.
+          </p>
+        </div>
+        <form id="platAlertForm" class="flex flex-col sm:flex-row gap-2 shrink-0" data-plat={m.shortName}>
+          <input
+            type="email"
+            name="alert_email"
+            required
+            placeholder="you@store.com"
+            class="rounded-xl border px-3.5 py-2 text-xs font-medium outline-none focus:border-indigo-500 min-w-[210px]"
+            style="border-color: var(--border, rgba(10,37,64,0.14)); color: var(--ink, #0A2540);"
+          />
+          <button
+            type="submit"
+            class="rounded-xl px-4 py-2 text-xs font-bold text-white transition hover:opacity-90 cursor-pointer border-0"
+            style="background: var(--indigo, #635BFF);"
+          >
+            Notify Me →
+          </button>
+        </form>
+        <p id="platAlertStatus" class="hidden text-xs font-semibold" aria-live="polite"></p>
+      </div>
+    </section>
+  </div>
+  <script is:inline>
+    (function () {
+      var f = document.getElementById('platAlertForm');
+      var st = document.getElementById('platAlertStatus');
+      if (!f || !st) return;
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var inp = f.querySelector('input[type="email"]');
+        var btn = f.querySelector('button[type="submit"]');
+        var email = (inp && inp.value || '').trim();
+        if (!email) return;
+        if (btn) btn.disabled = true;
+        fetch('/api/draft-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: email,
+            draftUrl: window.location.href,
+            draftTitle: 'FeeShelf ' + (f.dataset.plat || 'Marketplace') + ' 2026 Fee-Hike Alerts',
+          }),
+        })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (d) {
+            st.classList.remove('hidden');
+            if (d && d.ok) {
+              st.style.color = '#00875A';
+              st.textContent = 'Confirmed — check your inbox for your FeeShelf bookmark & alerts.';
+              if (inp) inp.value = '';
+            } else {
+              st.style.color = '#DF1B41';
+              st.textContent = (d && d.error) || 'Please enter a valid email address.';
+            }
+          })
+          .catch(function () {
+            st.classList.remove('hidden');
+            st.style.color = '#DF1B41';
+            st.textContent = 'Network error — please try again.';
+          })
+          .finally(function () {
+            if (btn) btn.disabled = false;
+          });
+      });
+    })();
+  </script>
+</BaseLayout>

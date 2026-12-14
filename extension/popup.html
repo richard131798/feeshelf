@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FeeShelf — Multi-Marketplace Profit Calculator</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="FeeShelf" class="brand-icon" width="26" height="26" />
+        <div>
+          <div class="brand-title">FeeShelf <span class="badge-year">2026</span></div>
+          <div class="brand-sub">7-Marketplace Profit Engine</div>
+        </div>
+      </div>
+      <div class="mode-switch" role="tablist" aria-label="Calculation mode">
+        <button type="button" id="mode-forward" class="mode-btn is-active" role="tab" aria-selected="true">Profit</button>
+        <button type="button" id="mode-reverse" class="mode-btn" role="tab" aria-selected="false">Target Net</button>
+      </div>
+    </header>
+
+    <div id="detect-banner" class="detect-banner is-manual" aria-live="polite">
+      <span class="detect-dot" aria-hidden="true"></span>
+      <span id="detect-text" class="detect-text">Manual mode · Open any listing tab to auto-read price</span>
+    </div>
+
+    <section class="inputs-card" aria-label="Calculator inputs">
+      <div class="input-grid">
+        <label class="field">
+          <span id="primary-label" class="field-label">Sale Price ($)</span>
+          <input id="inp-primary" type="number" min="0" step="0.5" value="60" inputmode="decimal" />
+        </label>
+        <label class="field">
+          <span class="field-label">Item Cost / COGS ($)</span>
+          <input id="inp-cogs" type="number" min="0" step="0.5" value="18" inputmode="decimal" />
+        </label>
+        <label class="field">
+          <span class="field-label">Seller Ship ($)</span>
+          <input id="inp-ship" type="number" min="0" step="0.25" value="6" inputmode="decimal" />
+        </label>
+        <label class="field">
+          <span class="field-label">Sales Tax (%)</span>
+          <input id="inp-tax" type="number" min="0" max="15" step="0.25" value="8" inputmode="decimal" />
+        </label>
+      </div>
+
+      <div class="toggles-row" aria-label="Platform fee modifiers">
+        <label class="chip-toggle">
+          <input id="opt-etsy-offsite" type="checkbox" />
+          <span>Etsy Offsite +15%</span>
+        </label>
+        <label class="chip-toggle">
+          <input id="opt-ebay-sneakers" type="checkbox" />
+          <span>eBay Sneakers 8%</span>
+        </label>
+        <label class="chip-toggle">
+          <input id="opt-amazon-pro" type="checkbox" />
+          <span>Amazon Pro</span>
+        </label>
+        <label class="chip-toggle">
+          <input id="opt-posh-ship" type="checkbox" />
+          <span>Poshmark Buyer Label ($0 ship)</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="results-section" aria-label="Marketplace payout ranking">
+      <div class="results-head">
+        <span id="results-title" class="results-title">Ranked by Net Profit</span>
+        <span id="results-spread" class="results-spread"></span>
+      </div>
+      <div id="results-list" class="results-list"></div>
+    </section>
+
+    <footer class="footer">
+      <a id="open-full-link" href="https://feeshelf.com/?src=ext" target="_blank" rel="noopener noreferrer" class="cta-btn">
+        Open Full Breakdown on FeeShelf.com &rarr;
+      </a>
+      <div class="privacy-note">100% local math · Zero tracking · Active tab only</div>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

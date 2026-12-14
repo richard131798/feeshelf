@@ -1,0 +1,635 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { fmtUsd } from '../../data/marketplaces';
+import { COMPARISONS, type ComparisonRecord } from '../../data/comparisons';
+import { GUIDE_BY_SLUG, type GuideRecord } from '../../data/guides';
+
+export function getStaticPaths() {
+  return COMPARISONS.map((c) => ({
+    params: { slug: c.slug },
+    props: { c },
+  }));
+}
+
+interface Props {
+  c: ComparisonRecord;
+}
+
+const { c } = Astro.props;
+const canonicalUrl = `${SITE.url}/compare/${c.slug}/`;
+const winner = c.overallWinner;
+const runnerUp = c.runnerUp;
+
+const hasWinnerGo = SITE.defaultAffiliates.some((a) => a.slug === winner.slug && a.enabled);
+const winnerCtaHref = hasWinnerGo ? `/api/go?p=${winner.slug}&pos=compare_verdict` : winner.officialUrl;
+
+const hasRunnerUpGo = SITE.defaultAffiliates.some((a) => a.slug === runnerUp.slug && a.enabled);
+const runnerUpCtaHref = hasRunnerUpGo ? `/api/go?p=${runnerUp.slug}&pos=compare_runnerup` : runnerUp.officialUrl;
+
+const hasLeftGo = SITE.defaultAffiliates.some((a) => a.slug === c.left.slug && a.enabled);
+const leftVerdictHref = hasLeftGo ? `/api/go?p=${c.left.slug}&pos=compare_verdict` : c.left.officialUrl;
+const hasRightGo = SITE.defaultAffiliates.some((a) => a.slug === c.right.slug && a.enabled);
+const rightVerdictHref = hasRightGo ? `/api/go?p=${c.right.slug}&pos=compare_verdict` : c.right.officialUrl;
+
+const quickCompareConfig = {
+  leftId: c.leftId,
+  rightId: c.rightId,
+  left: {
+    name: c.left.name,
+    shortName: c.left.shortName,
+    headlineRate: c.left.headlineRate,
+    ctaHref: leftVerdictHref,
+  },
+  right: {
+    name: c.right.name,
+    shortName: c.right.shortName,
+    headlineRate: c.right.headlineRate,
+    ctaHref: rightVerdictHref,
+  },
+};
+
+const b60 = c.benchmark60;
+const win60 = b60.winnerId === c.leftId ? b60.leftResult : b60.rightResult;
+const lose60 = b60.winnerId === c.leftId ? b60.rightResult : b60.leftResult;
+
+const relatedGuides = c.relatedGuideSlugs
+  .map((s) => GUIDE_BY_SLUG[s])
+  .filter((g): g is GuideRecord => Boolean(g));
+
+const peerComparisons = COMPARISONS.filter(
+  (other) =>
+    other.slug !== c.slug &&
+    (other.leftId === c.leftId ||
+      other.rightId === c.leftId ||
+      other.leftId === c.rightId ||
+      other.rightId === c.rightId)
+).slice(0, 4);
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: c.headline,
+    description: c.metaDescription,
+    url: canonicalUrl,
+    datePublished: '2026-10-15',
+    dateModified: '2026-12-12',
+    author: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+    publisher: {
+      '@type': 'Organization',
+      name: SITE.name,
+      url: SITE.url,
+      logo: { '@type': 'ImageObject', url: `${SITE.url}/brand-icon-512.png` },
+    },
+    image: `${SITE.url}/og-cover.png`,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE.name, item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: 'Compare Platforms', item: `${SITE.url}/compare/` },
+      { '@type': 'ListItem', position: 3, name: `${c.left.shortName} vs ${c.right.shortName}`, item: canonicalUrl },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: c.faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+
+const nextSteps = [
+  {
+    href: winner.calcPath,
+    label: 'Winning Platform Calculator',
+    title: `${winner.shortName} Fee Calculator (2026)`,
+    desc: `Run custom COGS, shipping, and target-net reverse pricing on ${winner.shortName}.`,
+  },
+  {
+    href: runnerUp.calcPath,
+    label: 'Runner-Up Calculator',
+    title: `${runnerUp.shortName} Fee Calculator (2026)`,
+    desc: `Model ${runnerUp.shortName} category exceptions, ad rates, and net profit margins.`,
+  },
+  {
+    href: '/?price=60&ship=6&tax=8#calculator',
+    label: 'All 7 Platforms',
+    title: 'Open Multi-Marketplace Calculator',
+    desc: 'Compare Depop, Shopify, Mercari, Etsy, eBay, Amazon & Poshmark side by side.',
+  },
+];
+---
+
+<BaseLayout
+  title={c.metaTitle}
+  description={c.metaDescription}
+  canonical={canonicalUrl}
+  pageType="comparison"
+  jsonLd={jsonLd}
+  nextSteps={nextSteps}
+>
+  <div style="background: var(--bg-canvas, #F6F9FC); color: var(--ink, #0A2540);">
+    <!-- Hero + Front-Loaded Verdict + Winner-First CTA -->
+    <section
+      data-track-sec="compare-verdict-hero"
+      class="border-b"
+      style="background: linear-gradient(180deg, #FFFFFF 0%, var(--bg-canvas, #F6F9FC) 100%); border-color: var(--border, rgba(10,37,64,0.09));"
+    >
+      <div class="mx-auto max-w-6xl px-4 pt-8 pb-9 sm:px-6 sm:pt-10">
+        <nav aria-label="Breadcrumb" class="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium" style="color: var(--slate, #425466);">
+          <a href="/" class="hover:underline">FeeShelf</a>
+          <span aria-hidden="true">/</span>
+          <a href="/compare/" class="hover:underline">Compare</a>
+          <span aria-hidden="true">/</span>
+          <span class="font-semibold" style="color: var(--ink, #0A2540);">{c.left.shortName} vs {c.right.shortName}</span>
+        </nav>
+
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          <div class="space-y-4 lg:col-span-8">
+            <div class="flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+              <span data-hero-winner-badge class="rounded-full px-3 py-1" style="background: rgba(0,135,90,0.10); color: var(--emerald, #00875A);">
+                Payout Winner: {winner.shortName} (+{fmtUsd(b60.dollarGap)} on $60)
+              </span>
+              <span class="font-mono text-[11px] uppercase tracking-wider" style="color: var(--slate, #425466);">
+                {c.auditDate} Fee Audit · {c.group}
+              </span>
+            </div>
+
+            <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl" style="color: var(--ink, #0A2540);">
+              {c.headline}
+            </h1>
+
+            <p class="text-sm leading-relaxed sm:text-base" style="color: var(--slate, #425466);">
+              {c.uniqueIntro}
+            </p>
+
+            <div
+              class="rounded-2xl border p-4 sm:p-5"
+              style="background: rgba(0,135,90,0.06); border-color: rgba(0,135,90,0.22);"
+            >
+              <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--emerald, #00875A);">
+                Bottom-Line Verdict
+              </div>
+              <p class="mt-1.5 text-sm font-medium leading-relaxed" style="color: var(--ink, #0A2540);">
+                {c.decisiveVerdict}
+              </p>
+            </div>
+          </div>
+
+          <!-- Winner-First CTA Card -->
+          <aside
+            data-winner-card
+            class="rounded-2xl border p-5 sm:p-6 lg:col-span-4"
+            style="background: var(--surface, #FFFFFF); border-color: rgba(0,135,90,0.28); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.09));"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span data-card-badge class="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider" style="background: rgba(0,135,90,0.12); color: var(--emerald, #00875A);">
+                Highest Net Payout
+              </span>
+              <span data-card-delta class="tabular font-mono text-xs font-bold" style="color: var(--emerald, #00875A);">
+                +{fmtUsd(b60.dollarGap)} / order
+              </span>
+            </div>
+
+            <h2 data-card-winner-name class="mt-3 text-xl font-extrabold tracking-tight" style="color: var(--ink, #0A2540);">
+              {winner.name}
+            </h2>
+            <p data-card-winner-rate class="mt-1 font-mono text-xs" style="color: var(--slate, #425466);">
+              {winner.headlineRate}
+            </p>
+
+            <div class="mt-4 grid grid-cols-2 gap-3 rounded-xl p-3.5" style="background: var(--bg-canvas, #F6F9FC);">
+              <div>
+                <div data-card-price-label class="text-[11px]" style="color: var(--slate, #425466);">$60 Net Payout</div>
+                <div data-card-winner-payout class="tabular font-mono text-lg font-extrabold" style="color: var(--emerald, #00875A);">
+                  {fmtUsd(win60.netPayout)}
+                </div>
+              </div>
+              <div>
+                <div data-card-loser-label class="text-[11px]" style="color: var(--slate, #425466);">vs {runnerUp.shortName}</div>
+                <div data-card-loser-payout class="tabular font-mono text-lg font-bold" style="color: var(--slate, #425466);">
+                  {fmtUsd(lose60.netPayout)}
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 space-y-2.5">
+              <a
+                data-card-winner-cta
+                href={winnerCtaHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold text-white transition hover:opacity-92"
+                style="background: var(--indigo, #635BFF);"
+              >
+                Sell on {winner.shortName} (Winner) →
+              </a>
+              <a
+                data-card-custom-calc
+                href={`/?price=60&ship=6&tax=8#calculator`}
+                class="flex w-full items-center justify-center rounded-xl border px-4 py-2.5 text-xs font-semibold transition hover:opacity-85"
+                style="border-color: var(--border, rgba(10,37,64,0.14)); color: var(--ink, #0A2540);"
+              >
+                Customize With Your Own COGS &amp; Shipping
+              </a>
+            </div>
+
+            <p class="mt-3 text-[11px] leading-relaxed" style="color: var(--slate, #425466);">
+              Outbound platform buttons link directly to official marketplace fee and seller-registration pages (no paywall).
+            </p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- $30 / $60 / $150 Exact Side-by-Side Comparison Table -->
+    <section data-track-sec="price-tier-table" class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div
+        class="overflow-hidden rounded-2xl border"
+        style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.08));"
+      >
+        <div class="border-b px-5 py-5 sm:px-6" style="border-color: var(--border, rgba(10,37,64,0.09));">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-xl font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+                $30, $60 &amp; $150 Exact Payout Comparison ({c.left.shortName} vs {c.right.shortName})
+              </h2>
+              <p class="mt-1 text-xs sm:text-sm" style="color: var(--slate, #425466);">
+                Standardized benchmark: $0 COGS · $0 buyer shipping · $6.00 seller postage · 8.0% buyer sales tax · 20 monthly orders for Shopify Basic ($39/mo split).
+              </p>
+            </div>
+            <div
+              class="flex items-center gap-2 rounded-xl border px-3 py-2 shrink-0"
+              style="background: var(--bg-canvas, #F6F9FC); border-color: var(--border, rgba(10,37,64,0.12));"
+              data-quick-compare={JSON.stringify(quickCompareConfig)}
+            >
+              <label for="qc-price" class="text-[11px] font-bold uppercase tracking-wide" style="color: var(--slate, #425466);">
+                Test Price $
+              </label>
+              <input
+                id="qc-price"
+                name="quick_compare_price"
+                type="number"
+                min="5"
+                max="5000"
+                step="1"
+                value="60"
+                class="tabular w-20 rounded-lg border bg-white px-2 py-1 font-mono text-sm font-bold outline-none focus:border-indigo-500"
+                style="border-color: var(--border, rgba(10,37,64,0.14)); color: var(--ink, #0A2540);"
+              />
+              <span data-qc-out class="tabular font-mono text-xs font-bold" style="color: var(--emerald, #00875A);">
+                {winner.shortName} +{fmtUsd(b60.dollarGap)}
+              </span>
+            </div>
+          </div>
+          {c.shippingContextNote && (
+            <div class="mt-3 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed" style="background: rgba(99,91,255,0.07); color: var(--ink, #0A2540);">
+              <strong style="color: var(--indigo, #635BFF);">Shipping Note:</strong> {c.shippingContextNote}
+            </div>
+          )}
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[740px] border-collapse text-left text-sm">
+            <thead>
+              <tr class="border-b text-[11px] font-semibold uppercase tracking-wider" style="background: var(--bg-canvas, #F6F9FC); border-color: var(--border, rgba(10,37,64,0.09)); color: var(--slate, #425466);">
+                <th class="px-5 py-3.5">Sale Price</th>
+                <th class="px-4 py-3.5">{c.left.shortName} Fees (Eff. %)</th>
+                <th class="px-4 py-3.5">{c.left.shortName} Tax Drag</th>
+                <th class="px-4 py-3.5">{c.left.shortName} Net Payout</th>
+                <th class="px-4 py-3.5">{c.right.shortName} Fees (Eff. %)</th>
+                <th class="px-4 py-3.5">{c.right.shortName} Tax Drag</th>
+                <th class="px-4 py-3.5">{c.right.shortName} Net Payout</th>
+                <th class="px-5 py-3.5 text-right">Winner &amp; Gap</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color: var(--border, rgba(10,37,64,0.07));">
+              {c.rows.map((row) => {
+                const leftWon = row.winnerId === c.leftId;
+                const rowWinnerName = leftWon ? c.left.shortName : c.right.shortName;
+                return (
+                  <tr class="transition hover:bg-slate-50/70">
+                    <td class="tabular px-5 py-4 font-mono font-bold" style="color: var(--ink, #0A2540);">
+                      {fmtUsd(row.price)}
+                    </td>
+                    <td class="tabular px-4 py-4 font-mono text-xs sm:text-sm" style="color: var(--coral, #DF1B41);">
+                      {fmtUsd(row.leftResult.totalFees)}{' '}
+                      <span class="text-xs" style="color: var(--slate, #425466);">
+                        ({row.leftResult.effectiveFeePct.toFixed(2)}%)
+                      </span>
+                    </td>
+                    <td class="tabular px-4 py-4 font-mono text-xs" style={row.leftResult.taxFeeDrag > 0 ? 'color: var(--coral, #DF1B41);' : 'color: var(--emerald, #00875A);'}>
+                      {fmtUsd(row.leftResult.taxFeeDrag)}
+                    </td>
+                    <td
+                      class="tabular px-4 py-4 font-mono font-bold"
+                      style={leftWon ? 'color: var(--emerald, #00875A);' : 'color: var(--ink, #0A2540);'}
+                    >
+                      {fmtUsd(row.leftResult.netPayout)}
+                    </td>
+                    <td class="tabular px-4 py-4 font-mono text-xs sm:text-sm" style="color: var(--coral, #DF1B41);">
+                      {fmtUsd(row.rightResult.totalFees)}{' '}
+                      <span class="text-xs" style="color: var(--slate, #425466);">
+                        ({row.rightResult.effectiveFeePct.toFixed(2)}%)
+                      </span>
+                    </td>
+                    <td class="tabular px-4 py-4 font-mono text-xs" style={row.rightResult.taxFeeDrag > 0 ? 'color: var(--coral, #DF1B41);' : 'color: var(--emerald, #00875A);'}>
+                      {fmtUsd(row.rightResult.taxFeeDrag)}
+                    </td>
+                    <td
+                      class="tabular px-4 py-4 font-mono font-bold"
+                      style={!leftWon ? 'color: var(--emerald, #00875A);' : 'color: var(--ink, #0A2540);'}
+                    >
+                      {fmtUsd(row.rightResult.netPayout)}
+                    </td>
+                    <td class="tabular px-5 py-4 text-right font-mono text-xs font-extrabold" style="color: var(--emerald, #00875A);">
+                      {rowWinnerName} +{fmtUsd(row.dollarGap)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Policy & Feature Matrix -->
+    <section data-track-sec="policy-matrix" class="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {[winner, runnerUp].map((m, idx) => (
+          <div
+            class="flex flex-col justify-between rounded-2xl border p-5 sm:p-6"
+            style={`background: var(--surface, #FFFFFF); border-color: ${idx === 0 ? 'rgba(0,135,90,0.28)' : 'var(--border, rgba(10,37,64,0.10))'}; box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.06));`}
+          >
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-lg font-extrabold" style="color: var(--ink, #0A2540);">{m.name}</h3>
+                <span
+                  class="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                  style={idx === 0 ? 'background: rgba(0,135,90,0.10); color: var(--emerald, #00875A);' : 'background: rgba(10,37,64,0.07); color: var(--slate, #425466);'}
+                >
+                  {idx === 0 ? 'Payout Winner' : 'Runner-Up'}
+                </span>
+              </div>
+              <dl class="mt-4 space-y-2.5 text-xs sm:text-sm">
+                <div class="flex justify-between gap-4 border-b pb-2" style="border-color: var(--border, rgba(10,37,64,0.08));">
+                  <dt style="color: var(--slate, #425466);">Headline Rate</dt>
+                  <dd class="text-right font-mono font-semibold" style="color: var(--ink, #0A2540);">{m.headlineRate}</dd>
+                </div>
+                <div class="flex justify-between gap-4 border-b pb-2" style="border-color: var(--border, rgba(10,37,64,0.08));">
+                  <dt style="color: var(--slate, #425466);">Sales Tax in Fee Base</dt>
+                  <dd class="font-mono font-bold" style={m.taxesIncludedInFeeBase ? 'color: var(--coral, #DF1B41);' : 'color: var(--emerald, #00875A);'}>
+                    {m.taxesIncludedInFeeBase ? 'Yes' : 'No ($0.00)'}
+                  </dd>
+                </div>
+                <div class="flex justify-between gap-4 border-b pb-2" style="border-color: var(--border, rgba(10,37,64,0.08));">
+                  <dt style="color: var(--slate, #425466);">Payout Speed</dt>
+                  <dd class="text-right font-medium" style="color: var(--ink, #0A2540);">{m.payoutSpeed}</dd>
+                </div>
+                <div class="flex justify-between gap-4">
+                  <dt style="color: var(--slate, #425466);">Hidden Margin Trap</dt>
+                  <dd class="text-right font-medium" style="color: var(--coral, #DF1B41);">{m.hiddenTrapLabel}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="mt-5 flex flex-wrap items-center gap-2.5">
+              <a
+                href={m.calcPath}
+                class="inline-flex items-center rounded-xl px-3.5 py-2 text-xs font-bold transition hover:opacity-90"
+                style="background: rgba(99,91,255,0.09); color: var(--indigo, #635BFF);"
+              >
+                Open {m.shortName} Calculator →
+              </a>
+              <a
+                href={idx === 0 ? winnerCtaHref : runnerUpCtaHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center rounded-xl border px-3.5 py-2 text-xs font-semibold transition hover:opacity-85"
+                style="border-color: var(--border, rgba(10,37,64,0.14)); color: var(--slate, #425466);"
+              >
+                Official {m.shortName} Policy ↗
+              </a>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- When Runner-Up Still Wins -->
+    <section data-track-sec="when-runnerup-wins" class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <div
+        class="rounded-2xl border p-6"
+        style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10)); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.06));"
+      >
+        <h2 class="text-xl font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+          When {runnerUp.shortName} Still Beats {winner.shortName}
+        </h2>
+        <p class="mt-1 text-xs sm:text-sm" style="color: var(--slate, #425466);">
+          {winner.shortName} wins the headline payout benchmark, but three concrete exceptions flip the decision toward {runnerUp.shortName}:
+        </p>
+
+        <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {c.whenRunnerUpWins.map((item, i) => (
+            <div class="rounded-xl border p-4" style="background: var(--bg-canvas, #F6F9FC); border-color: var(--border, rgba(10,37,64,0.08));">
+              <div class="font-mono text-xs font-bold" style="color: var(--indigo, #635BFF);">
+                EXCEPTION 0{i + 1}
+              </div>
+              <h3 class="mt-1.5 text-sm font-bold leading-snug" style="color: var(--ink, #0A2540);">
+                {item.title}
+              </h3>
+              <p class="mt-2 text-xs leading-relaxed" style="color: var(--slate, #425466);">
+                {item.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Who Should Skip / When to Walk Away -->
+    <section data-track-sec="who-should-skip" class="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+      <div
+        class="rounded-2xl border p-6"
+        style="background: #FFFFFF; border-color: rgba(223,27,65,0.22); box-shadow: var(--shadow-card, 0 10px 30px -12px rgba(10,37,64,0.06));"
+      >
+        <div class="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold" style="background: rgba(223,27,65,0.09); color: var(--coral, #DF1B41);">
+          When to Walk Away
+        </div>
+        <h2 class="mt-2.5 text-xl font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+          Who Should Skip {c.left.shortName} or {c.right.shortName}
+        </h2>
+        <ul class="mt-4 space-y-2.5 text-sm leading-relaxed" style="color: var(--slate, #425466);">
+          {c.whoShouldSkip.map((bullet) => (
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" style="background: var(--coral, #DF1B41);"></span>
+              <span>{bullet}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- Related Playbooks + Peer Comparisons + FAQs -->
+    <section data-track-sec="compare-faq-and-links" class="mx-auto max-w-6xl px-4 pt-6 pb-14 sm:px-6">
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        <div class="space-y-3 lg:col-span-2">
+          <h2 class="text-xl font-bold tracking-tight" style="color: var(--ink, #0A2540);">
+            {c.left.shortName} vs {c.right.shortName} FAQs
+          </h2>
+          {c.faqs.map((faq, idx) => (
+            <details
+              open={idx === 0}
+              class="rounded-2xl border p-5"
+              style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10));"
+            >
+              <summary class="cursor-pointer list-none font-semibold" style="color: var(--ink, #0A2540);">
+                {faq.q}
+              </summary>
+              <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--slate, #425466);">
+                {faq.a}
+              </p>
+            </details>
+          ))}
+        </div>
+
+        <div class="space-y-5">
+          {relatedGuides.length > 0 && (
+            <div class="rounded-2xl border p-5" style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10));">
+              <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--slate, #425466);">
+                Related Deep-Dive Playbooks
+              </h3>
+              <div class="mt-3 space-y-2.5">
+                {relatedGuides.map((g) => (
+                  <a
+                    href={`/guides/${g.slug}/`}
+                    class="block rounded-xl border p-3.5 transition hover:border-indigo-400"
+                    style="border-color: var(--border, rgba(10,37,64,0.09));"
+                  >
+                    <div class="text-xs font-bold leading-snug" style="color: var(--ink, #0A2540);">{g.title}</div>
+                    <div class="mt-1 text-[11px] font-semibold" style="color: var(--indigo, #635BFF);">
+                      Read Playbook ({g.readMinutes} min) →
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div class="rounded-2xl border p-5" style="background: var(--surface, #FFFFFF); border-color: var(--border, rgba(10,37,64,0.10));">
+            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--slate, #425466);">
+              Related Matchups
+            </h3>
+            <div class="mt-3 space-y-2">
+              {peerComparisons.map((peer) => (
+                <a
+                  href={`/compare/${peer.slug}/`}
+                  class="flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition hover:border-indigo-400"
+                  style="border-color: var(--border, rgba(10,37,64,0.09)); color: var(--ink, #0A2540);"
+                >
+                  <span>{peer.left.shortName} vs {peer.right.shortName}</span>
+                  <span class="tabular font-mono text-[11px]" style="color: var(--emerald, #00875A);">
+                    +{fmtUsd(peer.benchmark60.dollarGap)}
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+    import { MARKETPLACE_BY_ID, calculateMarketplaceFee, fmtUsd, type MarketplaceId } from '../../data/marketplaces';
+    interface SideMeta {
+      name: string;
+      shortName: string;
+      headlineRate: string;
+      ctaHref: string;
+    }
+    interface QuickCompareCfg {
+      leftId: MarketplaceId;
+      rightId: MarketplaceId;
+      left: SideMeta;
+      right: SideMeta;
+    }
+    const box = document.querySelector<HTMLElement>('[data-quick-compare]');
+    if (box) {
+      try {
+        const cfg = JSON.parse(box.dataset.quickCompare || '{}') as QuickCompareCfg;
+        const inp = box.querySelector<HTMLInputElement>('input[name="quick_compare_price"]');
+        const out = box.querySelector<HTMLElement>('[data-qc-out]');
+        const heroBadge = document.querySelector<HTMLElement>('[data-hero-winner-badge]');
+        const cardBadge = document.querySelector<HTMLElement>('[data-card-badge]');
+        const cardDelta = document.querySelector<HTMLElement>('[data-card-delta]');
+        const cardWinnerName = document.querySelector<HTMLElement>('[data-card-winner-name]');
+        const cardWinnerRate = document.querySelector<HTMLElement>('[data-card-winner-rate]');
+        const cardPriceLabel = document.querySelector<HTMLElement>('[data-card-price-label]');
+        const cardWinnerPayout = document.querySelector<HTMLElement>('[data-card-winner-payout]');
+        const cardLoserLabel = document.querySelector<HTMLElement>('[data-card-loser-label]');
+        const cardLoserPayout = document.querySelector<HTMLElement>('[data-card-loser-payout]');
+        const cardWinnerCta = document.querySelector<HTMLAnchorElement>('[data-card-winner-cta]');
+        const cardCustomCalc = document.querySelector<HTMLAnchorElement>('[data-card-custom-calc]');
+
+        const update = () => {
+          if (!inp || !out) return;
+          const raw = Number(inp.value);
+          const p = Number.isFinite(raw) && raw >= 1 ? raw : 60;
+          const base = { salePrice: p, buyerShipping: 0, sellerShippingCost: 6, cogs: 0, salesTaxPct: 8, monthlyOrders: 20 };
+          const l = calculateMarketplaceFee(MARKETPLACE_BY_ID[cfg.leftId], base);
+          const r = calculateMarketplaceFee(MARKETPLACE_BY_ID[cfg.rightId], base);
+          const diff = l.netPayout - r.netPayout;
+          const isTie = Math.abs(diff) < 0.01;
+          const leftWins = l.netPayout > r.netPayout || (l.netPayout === r.netPayout && l.totalFees <= r.totalFees);
+          const winMeta = leftWins ? cfg.left : cfg.right;
+          const loseMeta = leftWins ? cfg.right : cfg.left;
+          const winRes = leftWins ? l : r;
+          const loseRes = leftWins ? r : l;
+          const gap = Math.abs(diff);
+          const priceLabel = Number.isInteger(p) ? `$${p}` : `$${p.toFixed(2)}`;
+
+          if (isTie) {
+            out.textContent = `Tie (${fmtUsd(l.netPayout)} net)`;
+          } else {
+            out.textContent = `${winMeta.shortName} +${fmtUsd(gap)} (${fmtUsd(winRes.netPayout)} vs ${fmtUsd(loseRes.netPayout)})`;
+          }
+
+          if (heroBadge) {
+            heroBadge.textContent = isTie
+              ? `Exact Tie at ${priceLabel} (${fmtUsd(winRes.netPayout)} net)`
+              : `Payout Winner: ${winMeta.shortName} (+${fmtUsd(gap)} on ${priceLabel})`;
+          }
+          if (cardBadge) {
+            cardBadge.textContent = isTie ? 'Exact Net Payout Tie' : 'Highest Net Payout';
+          }
+          if (cardDelta) {
+            cardDelta.textContent = isTie ? '$0.00 / order' : `+${fmtUsd(gap)} / order`;
+          }
+          if (cardWinnerName) cardWinnerName.textContent = winMeta.name;
+          if (cardWinnerRate) cardWinnerRate.textContent = winMeta.headlineRate;
+          if (cardPriceLabel) cardPriceLabel.textContent = `${priceLabel} Net Payout`;
+          if (cardWinnerPayout) cardWinnerPayout.textContent = fmtUsd(winRes.netPayout);
+          if (cardLoserLabel) cardLoserLabel.textContent = `vs ${loseMeta.shortName}`;
+          if (cardLoserPayout) cardLoserPayout.textContent = fmtUsd(loseRes.netPayout);
+          if (cardWinnerCta) {
+            cardWinnerCta.setAttribute('href', winMeta.ctaHref);
+            cardWinnerCta.textContent = isTie
+              ? `Sell on ${winMeta.shortName} →`
+              : `Sell on ${winMeta.shortName} (Winner) →`;
+          }
+          if (cardCustomCalc) {
+            cardCustomCalc.setAttribute('href', `/?price=${encodeURIComponent(String(p))}&ship=6&tax=8#calculator`);
+          }
+        };
+        inp?.addEventListener('input', update);
+      } catch {}
+    }
+  </script>
+</BaseLayout>

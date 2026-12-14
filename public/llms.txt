@@ -1,0 +1,61 @@
+# FeeShelf
+
+> 2026 Multi-Marketplace Seller Profit & Fee Engine — compare real net payout, sales-tax fee drag, Offsite Ads, and reverse target-net pricing across eBay, Etsy, Poshmark, Mercari, Depop, Amazon, and Shopify. Audited 2026-Q4.
+
+## Verified 2026 US Marketplace Fee Rates (Single Source of Truth)
+- **Depop (US)**: 0% standard US selling fee + 3.3% + $0.45 Depop Payments processing on item + shipping + buyer sales tax (optional 8% Boosted Listings).
+- **Shopify Basic**: 2.9% + $0.30 Shopify Payments on item + shipping + sales tax + $39/mo monthly subscription ($29/mo billed annually); +2.0% surcharge for third-party gateways.
+- **Mercari (US)**: 10.0% flat selling fee on item + buyer-paid shipping (excludes sales tax); $0 ACH direct deposit ($2 Instant Pay).
+- **Etsy (US)**: $0.20 listing fee + 6.5% transaction fee (item + shipping) + 3.0% + $0.25 Etsy Payments processing (item + shipping + sales tax); optional 15% Offsite Ads (<$10k/yr shop) or mandatory 12% Offsite Ads (>=$10k/yr shop), capped at $100/order.
+- **eBay (US)**: 13.6% + $0.40 Final Value Fee ($0.30 if total <=$10) calculated on item + shipping + buyer sales tax. Category overrides: Sneakers $150+ (8.0%), Books & Media (15.3%), Guitars & Basses (6.7%).
+- **Amazon (US)**: 15.0% referral fee ($0.30 min) on item + buyer shipping (excludes sales tax) + $0.99/unit Individual Plan or $39.99/mo Professional Plan (break-even at 41 units/month).
+- **Poshmark (US)**: 20.0% commission on sales $15+ ($2.95 flat under $15) on item price only (excludes sales tax and buyer-paid $7.97 USPS Priority label up to 5 lbs).
+
+## Core Tools & Extension
+- [7-Marketplace Profit Engine](https://feeshelf.com/): Side-by-side forward profit, reverse target-net pricing, counteroffer floor math, Poshmark buyer-pays-label toggle, Etsy Digital zero-shipping preset, plus 1-click CSV & 1080x1350 PNG card export
+- [FeeShelf Chrome Extension (MV3)](https://feeshelf.com/extension/): Zero-tracking Manifest V3 extension (`activeTab` + `scripting` only) that reads live listing prices on eBay, Etsy, Poshmark, Mercari, Depop, Amazon, and Shopify
+
+## Individual Platform Fee Calculators
+- [eBay Fee Calculator (2026)](https://feeshelf.com/ebay-fee-calculator/): 13.6% + $0.40 tax-inclusive FVF, sneakers 8%, books 15.3%, guitars 6.7%
+- [Etsy Fee Calculator (2026)](https://feeshelf.com/etsy-fee-calculator/): $0.20 + 6.5% + 3% + $0.25 + 15% Offsite Ads simulator
+- [Poshmark Fee Calculator (2026)](https://feeshelf.com/poshmark-fee-calculator/): Flat 20% ($2.95 under $15) vs buyer-paid Priority shipping math
+- [Mercari Fee Calculator (2026)](https://feeshelf.com/mercari-fee-calculator/): Flat 10% seller fee, zero tax-on-fee drag, $0 ACH
+- [Depop Fee Calculator (2026)](https://feeshelf.com/depop-fee-calculator/): 0% US selling fee + 3.3% + $0.45 processing & 8% Boosted toggle
+- [Amazon Seller Fee Calculator (2026)](https://feeshelf.com/amazon-fee-calculator/): 15% referral + Individual ($0.99/unit) vs Pro ($39.99/mo) break-even
+- [Shopify Basic Fee Calculator (2026)](https://feeshelf.com/shopify-fee-calculator/): 2.9% + $0.30 + amortized $39/mo Basic plan share
+
+## Head-to-Head Marketplace Comparisons
+- [All Marketplace Comparisons](https://feeshelf.com/compare/): Full 2026 payout comparison matrix at $30, $60, and $150 price points
+- [Depop vs Poshmark Fees](https://feeshelf.com/compare/depop-vs-poshmark/): 0% seller fee vs flat 20%
+- [eBay vs Mercari Fees](https://feeshelf.com/compare/ebay-vs-mercari/): 13.6% + tax vs flat 10%
+- [eBay vs Poshmark Fees](https://feeshelf.com/compare/ebay-vs-poshmark/): 13.6% + tax vs flat 20%
+- [Depop vs Mercari Fees](https://feeshelf.com/compare/depop-vs-mercari/): 0% + 3.3% vs flat 10%
+- [Etsy vs Shopify Basic Fees](https://feeshelf.com/compare/etsy-vs-shopify/): Per-order break-even math
+- [eBay vs Etsy Fees](https://feeshelf.com/compare/ebay-vs-etsy/): 13.6% FVF vs 6.5% + 3% stack
+- [eBay vs Amazon Fees](https://feeshelf.com/compare/ebay-vs-amazon/): 13.6% + tax vs 15% + $0.99
+- [Poshmark vs Mercari Fees](https://feeshelf.com/compare/poshmark-vs-mercari/): Flat 20% vs flat 10%
+- [Depop vs eBay Fees](https://feeshelf.com/compare/depop-vs-ebay/): 0% US seller fee vs 13.6% + tax
+- [Etsy vs Amazon Fees](https://feeshelf.com/compare/etsy-vs-amazon/): Handmade stack vs 15% referral
+- [Shopify Basic vs eBay Fees](https://feeshelf.com/compare/shopify-vs-ebay/): 2.9% + $39/mo vs 13.6% + tax
+- [Amazon vs Shopify Basic Fees](https://feeshelf.com/compare/amazon-vs-shopify/): 15% referral vs 2.9% + $39/mo
+
+## Seller Fee Guides
+- [All Seller Guides](https://feeshelf.com/guides/): Playbooks and verified 2026 fee math
+- [eBay Sales-Tax Fee Trap (2026)](https://feeshelf.com/guides/ebay-sales-tax-fee-trap-2026/)
+- [Etsy Offsite Ads Break-Even Math](https://feeshelf.com/guides/etsy-offsite-ads-break-even-math/)
+- [Depop 0% Fee vs Poshmark 20% Fee](https://feeshelf.com/guides/depop-0-percent-fee-vs-poshmark-20-percent/)
+- [Shopify vs Marketplace Fees Break-Even](https://feeshelf.com/guides/shopify-vs-marketplace-fees-break-even/)
+- [Amazon Individual vs Pro 41-Order Rule](https://feeshelf.com/guides/amazon-individual-vs-professional-41-order-rule/)
+- [Reverse Pricing for Target Net Profit](https://feeshelf.com/guides/reverse-pricing-for-target-net-profit/)
+
+## Agentic & Read-Only MCP Discovery
+- [AI Catalog (ARD 1.0)](https://feeshelf.com/.well-known/ai-catalog.json): Machine-readable catalog of FeeShelf read-only MCP resources
+- [MCP Server Card](https://feeshelf.com/mcp/server-card): SEP-2127 tool schemas and transport metadata
+- [Read-Only MCP Endpoint](https://feeshelf.com/mcp): Streamable HTTP JSON-RPC 2.0 endpoint exposing `compare_marketplace_fees`, `solve_target_net_price`, `get_marketplace_fee_rules`, and `get_site_overview`
+
+## Policies & Contact
+- [About FeeShelf](https://feeshelf.com/about/): Methodology, audit dates, and independence standards
+- [Privacy Policy](https://feeshelf.com/privacy/): Website analytics disclosures & Chrome Extension zero-data-collection guarantee
+- [Terms of Service](https://feeshelf.com/terms/): Free license scope and fee-estimation disclaimer
+- [Disclosure & Refund Policy](https://feeshelf.com/refund/): Official-link and affiliate transparency
+- Email: team@feeshelf.com

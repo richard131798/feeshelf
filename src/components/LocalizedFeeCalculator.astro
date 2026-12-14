@@ -1,0 +1,1976 @@
+---
+import { SITE } from '../config/site';
+import {
+  MARKETPLACES,
+  compareAllMarketplaces,
+  fmtUsd,
+  type FeeInput,
+  type MarketplaceId,
+  type MarketplaceResult,
+} from '../data/marketplaces';
+import {
+  CALC_UI,
+  LOCALIZED_MARKETPLACES,
+  localizedCalcPath,
+  type SupportedLang,
+} from '../lib/i18n';
+
+interface Props {
+  lang: SupportedLang;
+  focusSlug?: MarketplaceId;
+  defaultPrice?: number;
+  defaultCogs?: number;
+  defaultShip?: number;
+}
+
+const {
+  lang,
+  focusSlug,
+  defaultPrice = 60,
+  defaultCogs = 18,
+  defaultShip = 6,
+} = Astro.props;
+
+const ui = CALC_UI[lang];
+const locMap = LOCALIZED_MARKETPLACES[lang];
+const posTag = `${lang}_calc`;
+
+const initialInput: FeeInput = {
+  salePrice: defaultPrice,
+  buyerShipping: 0,
+  sellerShippingCost: defaultShip,
+  cogs: defaultCogs,
+  salesTaxPct: 8,
+  adRatePct: 0,
+  etsyOffsiteAds: false,
+  amazonProPlan: false,
+  poshmarkBuyerPaysShip: false,
+  ebayCategory: 'standard',
+  monthlyOrders: 20,
+};
+
+const fmtSignedUsd = (n: number): string => (n > 0 ? `+${fmtUsd(n)}` : fmtUsd(n));
+
+const initialResults = compareAllMarketplaces(initialInput);
+const initialBest = initialResults[0];
+const initialWorst = initialResults[initialResults.length - 1];
+const initialSpread = Math.max(0, initialBest.netProfit - initialWorst.netProfit);
+const initialEbay = initialResults.find((r) => r.marketplace.id === 'ebay') || initialResults[0];
+const initialFocus =
+  (focusSlug && initialResults.find((r) => r.marketplace.id === focusSlug)) || initialBest;
+
+const affiliateSlugs = (SITE.defaultAffiliates || [])
+  .filter((a: any) => a && a.enabled && /^https?:\/\//i.test(String(a.url || '')))
+  .map((a: any) => String(a.slug));
+
+const iconBgMap: Record<MarketplaceId, { bg: string; fg: string; mono: string }> = {
+  depop: { bg: '#FEE2E2', fg: '#B91C1C', mono: 'DP' },
+  shopify: { bg: '#DCFCE7', fg: '#006644', mono: 'SH' },
+  mercari: { bg: '#EDE9FE', fg: '#4F46E5', mono: 'MC' },
+  etsy: { bg: '#FFEDD5', fg: '#C2410C', mono: 'ET' },
+  ebay: { bg: '#DBEAFE', fg: '#1D4ED8', mono: 'eB' },
+  amazon: { bg: '#FEF3C7', fg: '#B45309', mono: 'AZ' },
+  poshmark: { bg: '#FFE4E6', fg: '#9F1239', mono: 'PM' },
+};
+
+function localizeBreakdown(res: MarketplaceResult, input: FeeInput): { label: string; amount: number; note?: string }[] {
+  const id = res.marketplace.id;
+  const bd = ui.bd;
+  const taxPct = Math.max(0, Math.min(15, Number(input.salesTaxPct) || 0));
+  const adPct = Math.max(0, Math.min(30, Number(input.adRatePct) || 0));
+  const monthlyOrders = Math.max(1, Number(input.monthlyOrders) || 20);
+  const items: { label: string; amount: number; note?: string }[] = [];
+
+  if (id === 'ebay') {
+    const catKey =
+      input.ebayCategory === 'sneakers150' && input.salePrice >= 150
+        ? 'sneakers150'
+        : input.ebayCategory === 'books'
+          ? 'books'
+          : input.ebayCategory === 'guitars'
+            ? 'guitars'
+            : 'standard';
+    if (res.breakdown[0]) {
+      items.push({
+        label: `${bd.ebayFvf} (${ui.catShort[catKey]})`,
+        amount: res.breakdown[0].amount,
+        note: `${bd.noteTaxIncl} (${taxPct}% · ${fmtUsd(res.buyerTotalWithTax)})`,
+      });
+    }
+    if (res.breakdown[1]) {
+      items.push({ label: bd.ebayFixed, amount: res.breakdown[1].amount });
+    }
+    if (res.breakdown[2]) {
+      items.push({ label: `${bd.ebayPromoted} (${adPct}%)`, amount: res.breakdown[2].amount });
+    }
+  } else if (id === 'etsy') {
+    if (res.breakdown[0]) items.push({ label: bd.etsyListing, amount: res.breakdown[0].amount });
+    if (res.breakdown[1]) items.push({ label: bd.etsyTxn, amount: res.breakdown[1].amount, note: bd.noteItemShip });
+    if (res.breakdown[2]) {
+      items.push({
+        label: bd.etsyPayments,
+        amount: res.breakdown[2].amount,
+        note: `${bd.noteTaxIncl} (${fmtUsd(res.buyerTotalWithTax)})`,
+      });
+    }
+    if (res.breakdown[3]) {
+      items.push({
+        label: input.etsyOffsiteAds ? bd.etsyOffsite : `${bd.etsyAds} (${adPct}%)`,
+        amount: res.breakdown[3].amount,
+      });
+    }
+  } else if (id === 'poshmark') {
+    if (res.breakdown[0]) {
+      items.push({
+        label: input.salePrice < 15 ? bd.poshUnder15 : bd.poshComm,
+        amount: res.breakdown[0].amount,
+        note: input.poshmarkBuyerPaysShip ? bd.notePoshBuyerShip : bd.notePoshStandard,
+      });
+    }
+  } else if (id === 'mercari') {
+    if (res.breakdown[0]) {
+      items.push({ label: bd.mercariFlat, amount: res.breakdown[0].amount, note: bd.noteMercari });
+    }
+  } else if (id === 'depop') {
+    if (res.breakdown[0]) items.push({ label: bd.depopSelling, amount: res.breakdown[0].amount, note: bd.noteDepopZero });
+    if (res.breakdown[1]) {
+      items.push({
+        label: bd.depopPayments,
+        amount: res.breakdown[1].amount,
+        note: `${bd.noteTaxIncl} (${fmtUsd(res.buyerTotalWithTax)})`,
+      });
+    }
+    if (res.breakdown[2]) items.push({ label: `${bd.depopBoost} (${adPct}%)`, amount: res.breakdown[2].amount });
+  } else if (id === 'amazon') {
+    if (res.breakdown[0]) items.push({ label: bd.amazonRef, amount: res.breakdown[0].amount, note: bd.noteAmazonRef });
+    if (res.breakdown[1]) {
+      items.push({
+        label: input.amazonProPlan ? `${bd.amazonPro} ($39.99 / ${monthlyOrders})` : bd.amazonInd,
+        amount: res.breakdown[1].amount,
+        note: input.amazonProPlan ? undefined : bd.noteAmazonInd,
+      });
+    }
+    if (res.breakdown[2]) items.push({ label: `${bd.amazonPpc} (${adPct}%)`, amount: res.breakdown[2].amount });
+  } else if (id === 'shopify') {
+    if (res.breakdown[0]) {
+      items.push({
+        label: bd.shopifyCard,
+        amount: res.breakdown[0].amount,
+        note: `${bd.noteTaxIncl} (${fmtUsd(res.buyerTotalWithTax)})`,
+      });
+    }
+    if (res.breakdown[1]) {
+      items.push({
+        label: `${bd.shopifySub} ($39 / ${monthlyOrders})`,
+        amount: res.breakdown[1].amount,
+        note: bd.noteShopifyAnnual,
+      });
+    }
+    if (res.breakdown[2]) items.push({ label: `${bd.shopifyAd} (${adPct}%)`, amount: res.breakdown[2].amount });
+  }
+  return items;
+}
+
+const locMetaForClient = Object.fromEntries(
+  MARKETPLACES.map((m) => [
+    m.id,
+    {
+      displayName: locMap[m.id].displayName,
+      shortName: m.shortName,
+      headlineRate: locMap[m.id].headlineRate,
+      hiddenTrapLabel: locMap[m.id].hiddenTrapLabel,
+      hiddenTrapDetail: locMap[m.id].hiddenTrapDetail,
+      calcPath: localizedCalcPath(lang, m.slug),
+      officialUrl: m.officialUrl,
+      slug: m.slug,
+      ico: iconBgMap[m.id],
+    },
+  ])
+);
+
+const clientConfig = {
+  lang,
+  posTag,
+  focusSlug: focusSlug || null,
+  defaultPrice,
+  defaultCogs,
+  defaultShip,
+  affiliateSlugs,
+  ui,
+  locMeta: locMetaForClient,
+};
+
+const initialXrayHtml = ui.xrayTemplate
+  .replace('{taxPct}', '8')
+  .replace('{taxAmt}', fmtUsd(initialEbay.salesTaxAmount))
+  .replace('{drag}', fmtUsd(initialEbay.taxFeeDrag));
+---
+
+<section
+  id="calculator"
+  class="lfc-root"
+  data-track-sec="calculator"
+  data-lfc-config={JSON.stringify(clientConfig)}
+>
+  <div class="lfc-workspace">
+    <!-- LEFT COLUMN: Stripe-Grade Input Deck -->
+    <div class="lfc-stack">
+      <div class="silk-card lfc-input-card">
+        <div class="lfc-card-header">
+          <div>
+            <div class="lfc-card-title">{ui.cardTitle}</div>
+            <div class="lfc-card-sub">{ui.cardSub}</div>
+          </div>
+          <div class="lfc-mode-switch" role="tablist" aria-label={ui.modeAria}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              class="lfc-mode-btn is-active"
+              data-lfc-mode="forward"
+            >
+              {ui.modeForward}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              class="lfc-mode-btn"
+              data-lfc-mode="reverse"
+            >
+              {ui.modeReverse}
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 One-Click Realistic Presets -->
+        <div class="lfc-preset-grid" aria-label={ui.presetsAria}>
+          {ui.presets.map((p, i) => (
+            <button
+              type="button"
+              class={`lfc-preset-btn${i === 0 ? ' is-active' : ''}`}
+              data-lfc-preset={p.id}
+            >
+              <span class="lfc-preset-title">{p.title}</span>
+              <span class="lfc-preset-meta tabular">{p.meta}</span>
+            </button>
+          ))}
+        </div>
+
+        <!-- Primary Amount Box -->
+        <div class="lfc-amount-box">
+          <div class="lfc-amount-top">
+            <label for="lfc-sale-price" class="lfc-amount-label" data-lfc-primary-label>{ui.salePriceLabel}</label>
+            <span class="lfc-amount-hint tabular" data-lfc-primary-hint>{ui.salePriceHint}</span>
+          </div>
+          <div class="lfc-amount-row">
+            <span class="lfc-currency-prefix">$</span>
+            <input
+              id="lfc-sale-price"
+              name="sale_price"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="0.5"
+              value={String(defaultPrice)}
+              class="lfc-amount-input"
+              aria-label={ui.salePriceLabel}
+            />
+            <input
+              id="lfc-target-net"
+              name="target_net"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="1"
+              value="25"
+              class="lfc-amount-input hidden"
+              aria-label={ui.targetNetLabel}
+            />
+            <span class="lfc-currency-badge">USD</span>
+          </div>
+        </div>
+
+        <div class="lfc-slider-wrap">
+          <input
+            type="range"
+            class="silk-slider"
+            data-lfc-slider
+            min="5"
+            max="500"
+            step="1"
+            value={String(Math.min(500, Math.max(5, defaultPrice)))}
+            aria-label={ui.salePriceLabel}
+            style={`--pct:${(((Math.min(500, Math.max(5, defaultPrice)) - 5) / 495) * 100).toFixed(1)}%`}
+          />
+        </div>
+
+        <!-- Core 4 Cost & Tax Inputs -->
+        <div class="lfc-field-grid">
+          <label class="lfc-field">
+            <span class="lfc-field-label">{ui.cogsLabel}</span>
+            <div class="lfc-field-wrap">
+              <span class="lfc-prefix">$</span>
+              <input name="cogs" type="number" inputmode="decimal" min="0" step="0.5" value={String(defaultCogs)} class="lfc-input tabular" />
+            </div>
+          </label>
+          <label class="lfc-field">
+            <span class="lfc-field-label">{ui.sellerShipLabel}</span>
+            <div class="lfc-field-wrap">
+              <span class="lfc-prefix">$</span>
+              <input name="seller_shipping" type="number" inputmode="decimal" min="0" step="0.25" value={String(defaultShip)} class="lfc-input tabular" />
+            </div>
+          </label>
+          <label class="lfc-field">
+            <span class="lfc-field-label">{ui.buyerShipLabel}</span>
+            <div class="lfc-field-wrap">
+              <span class="lfc-prefix">$</span>
+              <input name="buyer_shipping" type="number" inputmode="decimal" min="0" step="0.25" value="0" class="lfc-input tabular" />
+            </div>
+          </label>
+          <label class="lfc-field">
+            <span class="lfc-field-label">{ui.salesTaxLabel}</span>
+            <div class="lfc-field-wrap">
+              <input name="sales_tax_pct" type="number" inputmode="decimal" min="0" max="15" step="0.25" value="8" class="lfc-input tabular" />
+              <span class="lfc-suffix">%</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- US State Sales Tax Chips -->
+        <div class="lfc-tax-chips" role="group" aria-label={ui.salesTaxLabel}>
+          <span class="lfc-tax-chips-lbl">{ui.stateTaxPrefix}</span>
+          <button type="button" class="lfc-tax-chip tabular" data-lfc-tax="0">0% OR/DE</button>
+          <button type="button" class="lfc-tax-chip tabular" data-lfc-tax="6">6% FL</button>
+          <button type="button" class="lfc-tax-chip tabular" data-lfc-tax="8.25">8.25% TX</button>
+          <button type="button" class="lfc-tax-chip tabular" data-lfc-tax="8.88">8.88% NY</button>
+          <button type="button" class="lfc-tax-chip tabular" data-lfc-tax="9.5">9.5% CA</button>
+        </div>
+
+        <!-- Contextual Pirate Ship Shipping Hook -->
+        <div class={`lfc-ship-tip embed-hide${defaultShip <= 0 ? ' hidden' : ''}`} data-lfc-ship-tip>
+          <span>{ui.shipTipText} </span>
+          <a href={`/api/go?p=pirateship&pos=${posTag}`} target="_blank" rel="sponsored nofollow noopener noreferrer">
+            {ui.shipTipCta}
+          </a>
+        </div>
+
+        <!-- Platform-Specific Rules & Toggles -->
+        <div class="lfc-rules-box">
+          <div class="lfc-rules-head">
+            <span>{ui.rulesHeading}</span>
+            <span class="lfc-rules-note tabular">{ui.rulesNote}</span>
+          </div>
+
+          <div class="lfc-field-grid lfc-field-grid--3">
+            <label class="lfc-field">
+              <span class="lfc-field-label">{ui.ebayCatLabel}</span>
+              <select name="ebay_category" class="lfc-select">
+                {ui.ebayCats.map((c) => (
+                  <option value={c.value} selected={c.value === 'standard'}>{c.label}</option>
+                ))}
+              </select>
+            </label>
+            <label class="lfc-field">
+              <span class="lfc-field-label">{ui.adRateLabel}</span>
+              <div class="lfc-field-wrap">
+                <input name="ad_rate_pct" type="number" inputmode="decimal" min="0" max="30" step="0.5" value="0" class="lfc-input tabular" />
+                <span class="lfc-suffix">%</span>
+              </div>
+            </label>
+            <label class="lfc-field">
+              <span class="lfc-field-label">{ui.monthlyOrdersLabel}</span>
+              <div class="lfc-field-wrap">
+                <input name="monthly_orders" type="number" inputmode="numeric" min="1" max="5000" step="1" value="20" class="lfc-input tabular" />
+              </div>
+            </label>
+          </div>
+
+          <div class="lfc-toggle-row">
+            <label class="lfc-toggle">
+              <input name="etsy_offsite_ads" type="checkbox" class="lfc-check" />
+              <span class="lfc-toggle-track" aria-hidden="true"></span>
+              <span class="lfc-toggle-text">
+                <strong>{ui.etsyOffsiteTitle}</strong>
+                <span>{ui.etsyOffsiteSub}</span>
+              </span>
+            </label>
+            <label class="lfc-toggle">
+              <input name="amazon_pro_plan" type="checkbox" class="lfc-check" />
+              <span class="lfc-toggle-track" aria-hidden="true"></span>
+              <span class="lfc-toggle-text">
+                <strong>{ui.amazonProTitle}</strong>
+                <span>{ui.amazonProSub}</span>
+              </span>
+            </label>
+            <label class="lfc-toggle lfc-toggle--full">
+              <input name="poshmark_buyer_ship" type="checkbox" class="lfc-check" />
+              <span class="lfc-toggle-track" aria-hidden="true"></span>
+              <span class="lfc-toggle-text">
+                <strong>{ui.poshShipTitle}</strong>
+                <span>{ui.poshShipSub}</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Tax-on-Fee X-Ray Warning Box -->
+        <div class="xray-box lfc-xray-card" data-lfc-xray>
+          <div class="lfc-xray-head">
+            <span class="lfc-xray-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              {ui.xrayTitle}
+            </span>
+            <span class="lfc-xray-total tabular" data-lfc-xray-drag>
+              +{fmtUsd(initialEbay.taxFeeDrag)} {ui.xrayOnEbay}
+            </span>
+          </div>
+          <p class="lfc-xray-copy" data-lfc-xray-copy set:html={initialXrayHtml} />
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Live Ranked Comparison Stage -->
+    <div class="lfc-stack" data-immersive-stage>
+      <div class="silk-card lfc-ledger-card">
+        <div class="lfc-winner-strip">
+          <div class="lfc-kpi lfc-kpi--winner">
+            <div class="lfc-kpi-label" data-lfc-kpi-win-lbl>{ui.kpiBestLabel}</div>
+            <div class="lfc-kpi-val emerald tabular" data-lfc-kpi-win-val>
+              {initialBest.marketplace.shortName} · {fmtUsd(initialBest.netProfit)}
+            </div>
+            <div class="lfc-kpi-sub tabular" data-lfc-kpi-win-sub>
+              {initialBest.profitMarginPct.toFixed(1)}% {ui.kpiMarginWord} · {fmtUsd(initialBest.totalFees)} {ui.kpiFeeWord}
+            </div>
+          </div>
+
+          <div class="lfc-kpi">
+            <div class="lfc-kpi-label" data-lfc-kpi-save-lbl>{ui.kpiSpreadLabel}</div>
+            <div class="lfc-kpi-val indigo tabular" data-lfc-kpi-save-val>
+              {ui.kpiSavePrefix}{fmtUsd(initialSpread)}{ui.kpiPerOrder}
+            </div>
+            <div class="lfc-kpi-sub tabular" data-lfc-kpi-save-sub>
+              {ui.kpiVsPrefix}{initialWorst.marketplace.shortName} ({fmtUsd(initialWorst.totalFees)} {ui.kpiFeeWord})
+            </div>
+          </div>
+
+          <div class="lfc-kpi lfc-kpi--coral">
+            <div class="lfc-kpi-label">{ui.kpiTaxLabel}</div>
+            <div class="lfc-kpi-val coral tabular" data-lfc-kpi-tax-val>
+              {fmtUsd(initialEbay.taxFeeDrag)}
+            </div>
+            <div class="lfc-kpi-sub tabular" data-lfc-kpi-tax-sub>
+              {ui.kpiOnTaxPrefix}{fmtUsd(initialEbay.salesTaxAmount)}{ui.kpiCollectedTaxSuffix}
+            </div>
+          </div>
+        </div>
+
+        <div class="lfc-ledger-bar">
+          <div>
+            <div class="lfc-card-title" data-lfc-ledger-head>{ui.ledgerHeadingForward}</div>
+            <div class="lfc-card-sub">{ui.ledgerSub}</div>
+          </div>
+        </div>
+
+        <!-- 7 Ranked Marketplace Rows (SSR Pre-rendered + Live Client Updated) -->
+        <div class="lfc-rows" data-lfc-rows>
+          {initialResults.map((res, idx) => {
+            const m = res.marketplace;
+            const loc = locMap[m.id];
+            const ico = iconBgMap[m.id];
+            const isTop = idx === 0;
+            const isWorst = idx === initialResults.length - 1;
+            const isFocus = Boolean(focusSlug && m.id === focusSlug);
+            const deltaVsWorst = res.netProfit - initialWorst.netProfit;
+            const payoutPct =
+              res.grossCollected > 0
+                ? Math.max(8, Math.min(100, ((res.grossCollected - res.totalFees) / res.grossCollected) * 100))
+                : 50;
+            const barGrad = isTop
+              ? 'linear-gradient(90deg, #635BFF 0%, #00B87C 100%)'
+              : isWorst
+                ? 'linear-gradient(90deg, #FF6B8B 0%, #DF1B41 100%)'
+                : 'linear-gradient(90deg, #635BFF 0%, #00B8D9 100%)';
+            const goHref = affiliateSlugs.includes(m.slug)
+              ? `/api/go?p=${encodeURIComponent(m.slug)}&pos=${posTag}`
+              : m.officialUrl;
+            const goRel = affiliateSlugs.includes(m.slug)
+              ? 'sponsored nofollow noopener noreferrer'
+              : 'noopener noreferrer';
+            const locBreakdown = localizeBreakdown(res, initialInput);
+
+            return (
+              <div
+                class={`lfc-row${isFocus ? ' is-selected' : ''}${isWorst ? ' is-highest-fee' : ''}`}
+                data-lfc-row={m.id}
+              >
+                <div class="lfc-row-main" role="button" tabindex="0" aria-expanded={isFocus ? 'true' : 'false'}>
+                  <div class="lfc-row-id">
+                    <div class="lfc-rank-badge tabular">{idx + 1}</div>
+                    <div class="lfc-icon" style={`background:${ico.bg};color:${ico.fg}`}>{ico.mono}</div>
+                    <div class="lfc-id-meta">
+                      <div class="lfc-name-line">
+                        <span class="lfc-name">{loc.displayName}</span>
+                        {isTop && <span class="lfc-pill-best">{ui.pillBest}</span>}
+                        {focusSlug === m.id && <span class="lfc-pill-focus">{ui.pillFocus}</span>}
+                        {isWorst && !isTop && <span class="lfc-pill-warn">{ui.pillWorst}</span>}
+                      </div>
+                      <div class="lfc-sub-line">{loc.headlineRate}</div>
+                    </div>
+                  </div>
+
+                  <div class="lfc-row-fees">
+                    <div class="lfc-fee-line">
+                      <span class="tabular lfc-fee-amt">-{fmtUsd(res.totalFees)}</span>
+                      <span
+                        class={`lfc-rate-chip tabular${
+                          res.effectiveFeePct >= 18 ? ' is-danger' : res.effectiveFeePct >= 12 ? ' is-warn' : ' is-good'
+                        }`}
+                      >
+                        {res.effectiveFeePct.toFixed(1)}{ui.feeChipSuffix}
+                      </span>
+                    </div>
+                    <div class="lfc-payout-line tabular">
+                      <span>{ui.payoutLabel} <strong>{fmtUsd(res.netPayout)}</strong></span>
+                      <span>·</span>
+                      <span>{ui.breakEvenLabel} <strong>{fmtUsd(res.breakEvenPrice)}</strong></span>
+                    </div>
+                  </div>
+
+                  <div class="lfc-row-profit">
+                    <div class={`lfc-profit-amt tabular${res.netProfit < 0 ? ' is-neg' : isTop ? ' is-pos' : ''}`}>
+                      {fmtUsd(res.netProfit)}
+                    </div>
+                    <div class="lfc-profit-meta">
+                      <span class="tabular lfc-margin-txt">{res.profitMarginPct.toFixed(1)}{ui.marginSuffix}</span>
+                      {deltaVsWorst > 0.01 ? (
+                        <span class="lfc-delta-pill is-save tabular">+{fmtUsd(deltaVsWorst)}</span>
+                      ) : (
+                        <span class="lfc-delta-pill is-base tabular">{ui.baselineLabel}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="lfc-meter">
+                  <div class="lfc-meter-track">
+                    <div class="lfc-meter-fill" style={`width:${payoutPct.toFixed(1)}%;background:${barGrad}`}></div>
+                  </div>
+                  <span class="lfc-meter-lbl tabular">
+                    {res.taxFeeDrag > 0 ? `+${fmtUsd(res.taxFeeDrag)}${ui.taxDragSuffix}` : ui.zeroTaxDrag}
+                    {(100 - res.effectiveFeePct).toFixed(1)}{ui.keptSuffix}
+                  </span>
+                </div>
+
+                <div class={`lfc-row-detail${isFocus ? '' : ' hidden'}`} data-lfc-detail={m.id}>
+                  <div class="lfc-detail-grid">
+                    <div class="lfc-breakdown-list">
+                      <div class="lfc-detail-kicker">{ui.breakdownTitle}</div>
+                      {locBreakdown.map((item) => (
+                        <div class="lfc-bd-line">
+                          <div>
+                            <span class="lfc-bd-label">{item.label}</span>
+                            {item.note && <span class="lfc-bd-note">{item.note}</span>}
+                          </div>
+                          <span class="lfc-bd-val tabular">{fmtUsd(item.amount)}</span>
+                        </div>
+                      ))}
+                      <div class="lfc-bd-line lfc-bd-line--total">
+                        <span class="lfc-bd-label">{ui.totalFeesLabel}</span>
+                        <span class="lfc-bd-val tabular">{fmtUsd(res.totalFees)} ({res.effectiveFeePct.toFixed(1)}%)</span>
+                      </div>
+                    </div>
+
+                    <div class="lfc-detail-side">
+                      <div class="lfc-trap-box">
+                        <div class="lfc-trap-kicker">{ui.watchOutPrefix}{loc.hiddenTrapLabel}</div>
+                        <p class="lfc-trap-text">{loc.hiddenTrapDetail}</p>
+                      </div>
+                      <div class="lfc-detail-actions">
+                        <a href={localizedCalcPath(lang, m.slug)} class="lfc-detail-link">
+                          {m.shortName} {ui.deepDiveCta}
+                        </a>
+                        <a href={goHref} target="_blank" rel={goRel} class="lfc-official-btn">
+                          {m.shortName} {ui.sellerCenterCta}
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <!-- Deep Navy Settlement Math Audit Strip -->
+      <div class="waterfall-card" data-lfc-wf>
+        <div class="lfc-wf-head">
+          <div class="lfc-wf-title">
+            <span>{ui.wfTitle}</span>
+            <span class="lfc-wf-pill" data-lfc-wf-name>{locMap[initialFocus.marketplace.id].displayName}</span>
+          </div>
+          <div class="lfc-wf-eff">
+            {ui.wfEffLabel} <strong class="tabular" data-lfc-wf-eff>{initialFocus.effectiveFeePct.toFixed(2)}% ({fmtUsd(initialFocus.totalFees)})</strong>
+          </div>
+        </div>
+
+        <div class="lfc-wf-steps">
+          <div class="lfc-wf-step">
+            <div class="lfc-wf-step-lbl">{ui.wfStep1}</div>
+            <div class="lfc-wf-step-val tabular" data-lfc-wf-buyer>{fmtUsd(initialFocus.buyerTotalWithTax)}</div>
+            <div class="lfc-wf-step-sub tabular" data-lfc-wf-buyer-sub>
+              {ui.wfGrossPrefix}{fmtUsd(initialFocus.grossCollected)} + {fmtUsd(initialFocus.salesTaxAmount)} {ui.wfTaxSuffix}
+            </div>
+          </div>
+          <div class="lfc-wf-step">
+            <div class="lfc-wf-step-lbl">{ui.wfStep2}</div>
+            <div class="lfc-wf-step-val coral tabular" data-lfc-wf-fees>-{fmtUsd(initialFocus.totalFees)}</div>
+            <div class="lfc-wf-step-sub tabular" data-lfc-wf-fees-sub>
+              {initialFocus.taxFeeDrag > 0 ? `${ui.wfIncludesTaxDrag}${fmtUsd(initialFocus.taxFeeDrag)}` : ui.wfZeroTaxDrag}
+            </div>
+          </div>
+          <div class="lfc-wf-step">
+            <div class="lfc-wf-step-lbl">{ui.wfStep3}</div>
+            <div class="lfc-wf-step-val tabular" data-lfc-wf-costs>-{fmtUsd(defaultShip + defaultCogs)}</div>
+            <div class="lfc-wf-step-sub tabular" data-lfc-wf-costs-sub>
+              {ui.wfShipLabel} {fmtUsd(defaultShip)} + {ui.wfCogsLabel} {fmtUsd(defaultCogs)}
+            </div>
+          </div>
+          <div class="lfc-wf-step">
+            <div class="lfc-wf-step-lbl">{ui.wfStep4}</div>
+            <div class="lfc-wf-step-val mint tabular" data-lfc-wf-net>{fmtUsd(initialFocus.netProfit)}</div>
+            <div class="lfc-wf-step-sub tabular" data-lfc-wf-net-sub>
+              {ui.breakEvenLabel} {fmtUsd(initialFocus.breakEvenPrice)} · ROI {initialFocus.roiPct.toFixed(0)}%
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300 tabular" style="border-color:rgba(255,255,255,0.12)">
+          <span class="font-bold text-indigo-300 uppercase tracking-wider text-[10px]">{ui.wfOfferTitle}</span>
+          <span data-lfc-offer-10>-10%: —</span>
+          <span data-lfc-offer-15>-15%: —</span>
+          <span data-lfc-offer-20>-20%: —</span>
+          <span class="text-rose-300 font-semibold" data-lfc-offer-be>{ui.wfWalkAway}{fmtUsd(initialFocus.breakEvenPrice)}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Mobile Summary Bar (<768px) -->
+  <div class="sticky-mobile-bar is-active embed-hide" data-lfc-mobile-bar aria-live="polite">
+    <div class="min-w-0">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300" data-lfc-mb-lbl>{ui.kpiBestLabel}</div>
+      <div class="text-sm font-extrabold tabular truncate" data-lfc-mb-val>
+        {initialBest.marketplace.shortName} {fmtSignedUsd(initialBest.netProfit)} (+{fmtUsd(initialSpread)})
+      </div>
+    </div>
+    <button
+      type="button"
+      data-lfc-mb-cta
+      class="shrink-0 rounded-full bg-[#635BFF] px-3 py-1.5 text-xs font-bold text-white border-0 cursor-pointer whitespace-nowrap"
+    >
+      {ui.mobileSeeAll}
+    </button>
+  </div>
+</section>
+
+<style is:global>
+  .lfc-root {
+    width: 100%;
+    position: relative;
+    scroll-margin-top: 16px;
+  }
+  .lfc-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .lfc-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .lfc-input-card {
+    padding: 16px 18px;
+  }
+  .lfc-ledger-card {
+    padding: 14px 18px;
+  }
+  .lfc-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .lfc-card-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -0.015em;
+  }
+  .lfc-card-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+  .lfc-mode-switch {
+    display: inline-flex;
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .lfc-mode-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--slate);
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+  }
+  .lfc-mode-btn:hover { color: var(--ink); }
+  .lfc-mode-btn.is-active {
+    background: #FFFFFF;
+    color: var(--indigo);
+    box-shadow: var(--shadow-pill);
+  }
+  .lfc-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 11px;
+  }
+  .lfc-preset-btn:nth-child(-n+2) { grid-column: span 3; }
+  .lfc-preset-btn:nth-child(n+3) { grid-column: span 2; }
+  .lfc-preset-btn {
+    appearance: none;
+    border: 1px solid var(--hairline);
+    background: var(--surface-subtle);
+    border-radius: 9px;
+    padding: 6px 8px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    transition: all 0.18s var(--ease-out);
+  }
+  .lfc-preset-btn:hover {
+    border-color: rgba(99, 91, 255, 0.35);
+    background: #FFFFFF;
+  }
+  .lfc-preset-btn.is-active {
+    background: var(--indigo-soft);
+    border-color: rgba(99, 91, 255, 0.45);
+    box-shadow: inset 0 0 0 1px rgba(99, 91, 255, 0.12);
+  }
+  .lfc-preset-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lfc-preset-btn.is-active .lfc-preset-title { color: var(--indigo-dark); }
+  .lfc-preset-meta {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lfc-amount-box {
+    background: var(--surface-subtle);
+    border: 1.5px solid var(--hairline-strong);
+    border-radius: 14px;
+    padding: 11px 14px 9px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    margin-bottom: 8px;
+  }
+  .lfc-amount-box:focus-within {
+    background: #FFFFFF;
+    border-color: var(--indigo);
+    box-shadow: 0 0 0 3.5px rgba(99, 91, 255, 0.14);
+  }
+  .lfc-amount-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 3px;
+  }
+  .lfc-amount-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+  .lfc-amount-hint { font-size: 10.5px; color: var(--muted); }
+  .lfc-amount-row { display: flex; align-items: center; gap: 6px; }
+  .lfc-currency-prefix {
+    font-family: var(--font-mono);
+    font-size: 25px;
+    font-weight: 700;
+    color: var(--slate);
+    line-height: 1;
+    user-select: none;
+  }
+  .lfc-amount-input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    padding: 0;
+  }
+  .lfc-currency-badge {
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: #FFFFFF;
+    border: 1px solid var(--hairline);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+  .lfc-slider-wrap { margin: 8px 0 14px; }
+  .lfc-field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-bottom: 8px;
+  }
+  .lfc-field-grid--3 {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) minmax(0, 0.85fr);
+    margin-bottom: 10px;
+  }
+  .lfc-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .lfc-field-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--slate);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lfc-field-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 9px;
+    padding: 0 9px;
+    height: 36px;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  }
+  .lfc-field-wrap:focus-within {
+    background: #FFFFFF;
+    border-color: var(--indigo);
+    box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.12);
+  }
+  .lfc-prefix, .lfc-suffix {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    user-select: none;
+  }
+  .lfc-input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+    padding: 0;
+  }
+  .lfc-select {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    border: 1px solid var(--hairline-strong);
+    background: var(--surface-subtle);
+    border-radius: 9px;
+    padding: 0 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    outline: none;
+    cursor: pointer;
+  }
+  .lfc-select:focus {
+    background: #FFFFFF;
+    border-color: var(--indigo);
+    box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.12);
+  }
+  .lfc-tax-chips {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .lfc-tax-chips-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+  .lfc-tax-chip {
+    appearance: none;
+    border: 1px solid var(--hairline-strong);
+    background: var(--surface-subtle);
+    color: var(--slate);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 6.5px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .lfc-tax-chip:hover {
+    border-color: rgba(99, 91, 255, 0.4);
+    color: var(--indigo-dark);
+    background: #FFFFFF;
+  }
+  .lfc-tax-chip.is-active {
+    background: var(--indigo);
+    border-color: var(--indigo);
+    color: #FFFFFF;
+  }
+  .lfc-ship-tip {
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--muted);
+    background: rgba(99, 91, 255, 0.045);
+    border: 1px solid rgba(99, 91, 255, 0.12);
+    border-radius: 8px;
+    padding: 6px 9px;
+    margin-bottom: 11px;
+  }
+  .lfc-ship-tip a {
+    color: var(--indigo);
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .lfc-ship-tip a:hover { text-decoration: underline; }
+  .lfc-rules-box {
+    border-top: 1px dashed var(--hairline-strong);
+    padding-top: 12px;
+    margin-bottom: 12px;
+  }
+  .lfc-rules-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .lfc-rules-note { font-weight: 600; color: var(--indigo); }
+  .lfc-toggle-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .lfc-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 10px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline);
+    cursor: pointer;
+    user-select: none;
+    position: relative;
+    transition: border-color 0.16s ease, background 0.16s ease;
+  }
+  .lfc-toggle--full { grid-column: 1 / -1; }
+  .lfc-toggle:hover { border-color: rgba(99, 91, 255, 0.3); background: #FFFFFF; }
+  .lfc-toggle:has(.lfc-check:checked) {
+    border-color: rgba(99, 91, 255, 0.42);
+    background: rgba(99, 91, 255, 0.06);
+  }
+  .lfc-check { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .lfc-toggle-track {
+    width: 30px;
+    height: 17px;
+    border-radius: 999px;
+    background: rgba(10, 37, 64, 0.18);
+    position: relative;
+    flex-shrink: 0;
+    transition: background 0.18s ease;
+  }
+  .lfc-toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(10, 37, 64, 0.25);
+    transition: transform 0.18s var(--ease-out);
+  }
+  .lfc-check:checked + .lfc-toggle-track { background: var(--indigo); }
+  .lfc-check:checked + .lfc-toggle-track::after { transform: translateX(13px); }
+  .lfc-toggle-text { display: flex; flex-direction: column; min-width: 0; }
+  .lfc-toggle-text strong { font-size: 11px; font-weight: 700; color: var(--ink); line-height: 1.25; }
+  .lfc-toggle-text span { font-size: 10px; color: var(--muted); line-height: 1.25; }
+  .lfc-xray-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+    flex-wrap: wrap;
+  }
+  .lfc-xray-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--coral);
+  }
+  .lfc-xray-total { font-size: 12px; font-weight: 800; color: var(--coral); }
+  .lfc-xray-copy { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--slate); }
+
+  .lfc-winner-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .lfc-kpi {
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline);
+    border-radius: 11px;
+    padding: 8px 11px;
+    min-width: 0;
+  }
+  .lfc-kpi--winner {
+    background: linear-gradient(180deg, #F0FDF7 0%, #FFFFFF 100%);
+    border-color: var(--emerald-border);
+  }
+  .lfc-kpi--coral {
+    background: linear-gradient(180deg, #FFF5F7 0%, #FFFFFF 100%);
+    border-color: var(--coral-border);
+  }
+  .lfc-kpi-label { font-size: 10px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+  .lfc-kpi-val {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lfc-kpi-val.emerald { color: var(--emerald); }
+  .lfc-kpi-val.indigo { color: var(--indigo); }
+  .lfc-kpi-val.coral { color: var(--coral); }
+  .lfc-kpi-sub {
+    font-size: 11px;
+    color: var(--slate);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lfc-ledger-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+    flex-wrap: wrap;
+  }
+  .lfc-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    scroll-margin-top: 16px;
+  }
+  .lfc-row {
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 8px 13px;
+    background: #FFFFFF;
+    transition: transform 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out), border-color 0.18s ease, background 0.18s ease;
+  }
+  .lfc-row:hover {
+    border-color: rgba(99, 91, 255, 0.3);
+    box-shadow: 0 10px 22px -10px rgba(50, 50, 93, 0.14);
+  }
+  .lfc-row.is-selected {
+    border-color: rgba(99, 91, 255, 0.52);
+    box-shadow: 0 12px 26px -10px rgba(99, 91, 255, 0.2), 0 0 0 1px rgba(99, 91, 255, 0.12);
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAF9FF 100%);
+  }
+  .lfc-row.is-highest-fee {
+    border-color: rgba(223, 27, 65, 0.22);
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFF9FA 100%);
+  }
+  .lfc-row-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.15fr) minmax(0, 0.95fr);
+    gap: 10px;
+    align-items: center;
+    cursor: pointer;
+    outline: none;
+  }
+  .lfc-row-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .lfc-rank-badge {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline);
+    display: grid;
+    place-items: center;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--slate);
+    flex-shrink: 0;
+  }
+  .lfc-row:first-child .lfc-rank-badge {
+    background: var(--emerald-soft);
+    border-color: var(--emerald-border);
+    color: var(--emerald);
+  }
+  .lfc-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-size: 11.5px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .lfc-id-meta { min-width: 0; }
+  .lfc-name-line { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .lfc-name { font-size: 13px; font-weight: 800; color: var(--ink); }
+  .lfc-pill-best, .lfc-pill-focus, .lfc-pill-warn {
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 1.5px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .lfc-pill-best { color: var(--emerald); background: var(--emerald-soft); border: 1px solid var(--emerald-border); }
+  .lfc-pill-focus { color: var(--indigo); background: var(--indigo-soft); border: 1px solid rgba(99, 91, 255, 0.26); }
+  .lfc-pill-warn { color: var(--coral); background: var(--coral-soft); border: 1px solid var(--coral-border); }
+  .lfc-sub-line {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lfc-row-fees { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .lfc-fee-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .lfc-fee-amt { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .lfc-rate-chip {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1.5px 6px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .lfc-rate-chip.is-good { background: var(--emerald-soft); color: var(--emerald); }
+  .lfc-rate-chip.is-warn { background: var(--amber-soft); color: var(--amber); }
+  .lfc-rate-chip.is-danger { background: var(--coral-soft); color: var(--coral); border: 1px solid var(--coral-border); }
+  .lfc-payout-line {
+    font-size: 11px;
+    color: var(--slate);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .lfc-payout-line strong { color: var(--ink); font-weight: 700; }
+  .lfc-row-profit { text-align: right; min-width: 0; }
+  .lfc-profit-amt { font-size: 16.5px; font-weight: 800; color: var(--ink); line-height: 1.15; }
+  .lfc-profit-amt.is-pos { color: var(--emerald); }
+  .lfc-profit-amt.is-neg { color: var(--coral); }
+  .lfc-profit-meta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    margin-top: 3px;
+    flex-wrap: wrap;
+  }
+  .lfc-margin-txt { font-size: 10.5px; color: var(--muted); }
+  .lfc-delta-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+  .lfc-delta-pill.is-save { background: var(--emerald-soft); color: var(--emerald); }
+  .lfc-delta-pill.is-base { background: var(--surface-subtle); color: var(--muted); }
+  .lfc-meter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .lfc-meter-track {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(10, 37, 64, 0.08);
+    overflow: hidden;
+  }
+  .lfc-meter-fill { height: 100%; border-radius: 999px; transition: width 0.25s var(--ease-out); }
+  .lfc-meter-lbl { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+
+  .lfc-row-detail {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--hairline-strong);
+  }
+  .lfc-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .lfc-detail-kicker {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--indigo);
+    margin-bottom: 6px;
+  }
+  .lfc-bd-line {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 11.5px;
+    border-bottom: 1px solid rgba(10, 37, 64, 0.05);
+  }
+  .lfc-bd-line--total {
+    border-bottom: none;
+    padding-top: 6px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .lfc-bd-label { display: block; font-weight: 600; color: var(--ink); }
+  .lfc-bd-note { display: block; font-size: 10.5px; color: var(--muted); }
+  .lfc-bd-val { font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .lfc-detail-side { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+  .lfc-trap-box {
+    background: var(--coral-soft);
+    border: 1px solid var(--coral-border);
+    border-radius: 10px;
+    padding: 9px 11px;
+  }
+  .lfc-trap-kicker { font-size: 11px; font-weight: 800; color: var(--coral); margin-bottom: 3px; }
+  .lfc-trap-text { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--slate); }
+  .lfc-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .lfc-detail-link {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--indigo);
+    text-decoration: none;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--indigo-soft);
+  }
+  .lfc-detail-link:hover { text-decoration: underline; }
+  .lfc-official-btn {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #FFFFFF;
+    background: var(--ink);
+    text-decoration: none;
+    padding: 6px 11px;
+    border-radius: 8px;
+  }
+  .lfc-official-btn:hover { background: var(--indigo-dark); }
+
+  /* Waterfall Audit */
+  .lfc-wf-head {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .lfc-wf-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #FFFFFF;
+  }
+  .lfc-wf-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(99, 91, 255, 0.35);
+    color: #E0E7FF;
+  }
+  .lfc-wf-eff { font-size: 12px; color: #CBD5E1; }
+  .lfc-wf-eff strong { color: #FFFFFF; }
+  .lfc-wf-steps {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .lfc-wf-step {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 10px 11px;
+    min-width: 0;
+  }
+  .lfc-wf-step-lbl { font-size: 10px; font-weight: 700; color: #94A3B8; margin-bottom: 3px; }
+  .lfc-wf-step-val { font-size: 17px; font-weight: 800; color: #FFFFFF; line-height: 1.2; }
+  .lfc-wf-step-val.coral { color: #FDA4AF; }
+  .lfc-wf-step-val.mint { color: #34D399; }
+  .lfc-wf-step-sub { font-size: 10.5px; color: #CBD5E1; margin-top: 2px; }
+
+  @media (max-width: 1024px) {
+    .lfc-workspace { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    .lfc-winner-strip { grid-template-columns: 1fr; }
+    .lfc-row-main { grid-template-columns: 1fr auto; }
+    .lfc-row-fees { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; }
+    .lfc-detail-grid { grid-template-columns: 1fr; }
+    .lfc-wf-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lfc-field-grid--3 { grid-template-columns: 1fr 1fr; }
+    .lfc-field-grid--3 > :first-child { grid-column: 1 / -1; }
+    .lfc-toggle-row { grid-template-columns: 1fr; }
+  }
+</style>
+
+<script>
+  import {
+    MARKETPLACE_BY_ID,
+    calculateMarketplaceFee,
+    compareAllMarketplaces,
+    fmtUsd,
+    type FeeInput,
+    type MarketplaceId,
+    type MarketplaceResult,
+  } from '../data/marketplaces';
+
+  const PRESETS: Record<
+    string,
+    {
+      salePrice: number;
+      cogs: number;
+      sellerShip: number;
+      buyerShip: number;
+      ebayCategory: 'standard' | 'sneakers150' | 'books' | 'guitars';
+      etsyOffsiteAds: boolean;
+      poshmarkBuyerPaysShip: boolean;
+      adRatePct: number;
+    }
+  > = {
+    hoodie: { salePrice: 60, cogs: 18, sellerShip: 6, buyerShip: 0, ebayCategory: 'standard', etsyOffsiteAds: false, poshmarkBuyerPaysShip: false, adRatePct: 0 },
+    sneakers: { salePrice: 220, cogs: 120, sellerShip: 14, buyerShip: 0, ebayCategory: 'sneakers150', etsyOffsiteAds: false, poshmarkBuyerPaysShip: false, adRatePct: 0 },
+    digital: { salePrice: 12, cogs: 0, sellerShip: 0, buyerShip: 0, ebayCategory: 'standard', etsyOffsiteAds: false, poshmarkBuyerPaysShip: false, adRatePct: 0 },
+    mug: { salePrice: 38, cogs: 9, sellerShip: 6.5, buyerShip: 0, ebayCategory: 'standard', etsyOffsiteAds: true, poshmarkBuyerPaysShip: false, adRatePct: 0 },
+    boots: { salePrice: 75, cogs: 22, sellerShip: 14, buyerShip: 0, ebayCategory: 'standard', etsyOffsiteAds: false, poshmarkBuyerPaysShip: true, adRatePct: 0 },
+  };
+
+  function escHtml(s: string): string {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtSigned(n: number): string {
+    return n > 0 ? `+${fmtUsd(n)}` : fmtUsd(n);
+  }
+
+  document.querySelectorAll<HTMLElement>('.lfc-root').forEach((root) => {
+    if (root.dataset.lfcBooted === '1') return;
+    root.dataset.lfcBooted = '1';
+
+    const cfg = JSON.parse(root.dataset.lfcConfig || '{}');
+    const ui = cfg.ui;
+    const locMeta = cfg.locMeta;
+    const posTag: string = cfg.posTag || 'calc';
+    const affiliateSlugs: string[] = cfg.affiliateSlugs || [];
+    const focusSlug: MarketplaceId | null = cfg.focusSlug || null;
+
+    let mode: 'forward' | 'reverse' = 'forward';
+    let selectedId: MarketplaceId | null = focusSlug;
+
+    const saleInput = root.querySelector<HTMLInputElement>('input[name="sale_price"]')!;
+    const targetInput = root.querySelector<HTMLInputElement>('input[name="target_net"]')!;
+    const slider = root.querySelector<HTMLInputElement>('[data-lfc-slider]')!;
+    const primaryLabel = root.querySelector<HTMLElement>('[data-lfc-primary-label]')!;
+    const primaryHint = root.querySelector<HTMLElement>('[data-lfc-primary-hint]')!;
+    const cogsInput = root.querySelector<HTMLInputElement>('input[name="cogs"]')!;
+    const sellerShipInput = root.querySelector<HTMLInputElement>('input[name="seller_shipping"]')!;
+    const buyerShipInput = root.querySelector<HTMLInputElement>('input[name="buyer_shipping"]')!;
+    const taxInput = root.querySelector<HTMLInputElement>('input[name="sales_tax_pct"]')!;
+    const ebayCatSelect = root.querySelector<HTMLSelectElement>('select[name="ebay_category"]')!;
+    const adRateInput = root.querySelector<HTMLInputElement>('input[name="ad_rate_pct"]')!;
+    const monthlyInput = root.querySelector<HTMLInputElement>('input[name="monthly_orders"]')!;
+    const etsyCheck = root.querySelector<HTMLInputElement>('input[name="etsy_offsite_ads"]')!;
+    const amazonCheck = root.querySelector<HTMLInputElement>('input[name="amazon_pro_plan"]')!;
+    const poshCheck = root.querySelector<HTMLInputElement>('input[name="poshmark_buyer_ship"]')!;
+
+    const shipTip = root.querySelector<HTMLElement>('[data-lfc-ship-tip]');
+    const xrayDrag = root.querySelector<HTMLElement>('[data-lfc-xray-drag]');
+    const xrayCopy = root.querySelector<HTMLElement>('[data-lfc-xray-copy]');
+    const kpiWinLbl = root.querySelector<HTMLElement>('[data-lfc-kpi-win-lbl]');
+    const kpiWinVal = root.querySelector<HTMLElement>('[data-lfc-kpi-win-val]');
+    const kpiWinSub = root.querySelector<HTMLElement>('[data-lfc-kpi-win-sub]');
+    const kpiSaveLbl = root.querySelector<HTMLElement>('[data-lfc-kpi-save-lbl]');
+    const kpiSaveVal = root.querySelector<HTMLElement>('[data-lfc-kpi-save-val]');
+    const kpiSaveSub = root.querySelector<HTMLElement>('[data-lfc-kpi-save-sub]');
+    const kpiTaxVal = root.querySelector<HTMLElement>('[data-lfc-kpi-tax-val]');
+    const kpiTaxSub = root.querySelector<HTMLElement>('[data-lfc-kpi-tax-sub]');
+    const ledgerHead = root.querySelector<HTMLElement>('[data-lfc-ledger-head]');
+    const rowsEl = root.querySelector<HTMLElement>('[data-lfc-rows]')!;
+
+    const wfName = root.querySelector<HTMLElement>('[data-lfc-wf-name]');
+    const wfEff = root.querySelector<HTMLElement>('[data-lfc-wf-eff]');
+    const wfBuyer = root.querySelector<HTMLElement>('[data-lfc-wf-buyer]');
+    const wfBuyerSub = root.querySelector<HTMLElement>('[data-lfc-wf-buyer-sub]');
+    const wfFees = root.querySelector<HTMLElement>('[data-lfc-wf-fees]');
+    const wfFeesSub = root.querySelector<HTMLElement>('[data-lfc-wf-fees-sub]');
+    const wfCosts = root.querySelector<HTMLElement>('[data-lfc-wf-costs]');
+    const wfCostsSub = root.querySelector<HTMLElement>('[data-lfc-wf-costs-sub]');
+    const wfNet = root.querySelector<HTMLElement>('[data-lfc-wf-net]');
+    const wfNetSub = root.querySelector<HTMLElement>('[data-lfc-wf-net-sub]');
+    const wfOff10 = root.querySelector<HTMLElement>('[data-lfc-offer-10]');
+    const wfOff15 = root.querySelector<HTMLElement>('[data-lfc-offer-15]');
+    const wfOff20 = root.querySelector<HTMLElement>('[data-lfc-offer-20]');
+    const wfOffBe = root.querySelector<HTMLElement>('[data-lfc-offer-be]');
+
+    const mbLbl = root.querySelector<HTMLElement>('[data-lfc-mb-lbl]');
+    const mbVal = root.querySelector<HTMLElement>('[data-lfc-mb-val]');
+    const mbCta = root.querySelector<HTMLButtonElement>('[data-lfc-mb-cta]');
+
+    function getInput(): FeeInput {
+      return {
+        salePrice: Math.max(0, Number(saleInput.value) || 0),
+        buyerShipping: Math.max(0, Number(buyerShipInput.value) || 0),
+        sellerShippingCost: Math.max(0, Number(sellerShipInput.value) || 0),
+        cogs: Math.max(0, Number(cogsInput.value) || 0),
+        salesTaxPct: Math.max(0, Math.min(15, Number(taxInput.value) || 0)),
+        adRatePct: Math.max(0, Math.min(30, Number(adRateInput.value) || 0)),
+        etsyOffsiteAds: Boolean(etsyCheck.checked),
+        amazonProPlan: Boolean(amazonCheck.checked),
+        poshmarkBuyerPaysShip: Boolean(poshCheck.checked),
+        ebayCategory: (ebayCatSelect.value as FeeInput['ebayCategory']) || 'standard',
+        monthlyOrders: Math.max(1, Number(monthlyInput.value) || 20),
+      };
+    }
+
+    function localizeBreakdownClient(res: MarketplaceResult, inp: FeeInput) {
+      const id = res.marketplace.id;
+      const bd = ui.bd;
+      const taxPct = inp.salesTaxPct;
+      const adPct = inp.adRatePct || 0;
+      const mo = inp.monthlyOrders || 20;
+      const items: { label: string; amount: number; note?: string }[] = [];
+
+      if (id === 'ebay') {
+        const catKey =
+          inp.ebayCategory === 'sneakers150' && inp.salePrice >= 150
+            ? 'sneakers150'
+            : inp.ebayCategory === 'books'
+              ? 'books'
+              : inp.ebayCategory === 'guitars'
+                ? 'guitars'
+                : 'standard';
+        if (res.breakdown[0]) {
+          items.push({
+            label: `${bd.ebayFvf} (${ui.catShort[catKey]})`,
+            amount: res.breakdown[0].amount,
+            note: `${bd.noteTaxIncl} (${taxPct}% · ${fmtUsd(res.buyerTotalWithTax)})`,
+          });
+        }
+        if (res.breakdown[1]) items.push({ label: bd.ebayFixed, amount: res.breakdown[1].amount });
+        if (res.breakdown[2]) items.push({ label: `${bd.ebayPromoted} (${adPct}%)`, amount: res.breakdown[2].amount });
+      } else if (id === 'etsy') {
+        if (res.breakdown[0]) items.push({ label: bd.etsyListing, amount: res.breakdown[0].amount });
+        if (res.breakdown[1]) items.push({ label: bd.etsyTxn, amount: res.breakdown[1].amount, note: bd.noteItemShip });
+        if (res.breakdown[2]) {
+          items.push({
+            label: bd.etsyPayments,
+            amount: res.breakdown[2].amount,
+            note: `${bd.noteTaxIncl} (${fmtUsd(res.buyerTotalWithTax)})`,
+          });
+        }
+        if (res.breakdown[3]) {
+          items.push({
+            label: inp.etsyOffsiteAds ? bd.etsyOffsite : `${bd.etsyAds} (${adPct}%)`,
+            amount: res.breakdown[3].amount,
+          });
+        }
+      } else if (id === 'poshmark') {
+        if (res.breakdown[0]) {
+          items.push({
+            label: inp.salePrice < 15 ? bd.poshUnder15 : bd.poshComm,
+            amount: res.breakdown[0].amount,
+            note: inp.poshmarkBuyerPaysShip ? bd.notePoshBuyerShip : bd.notePoshStandard,
+          });
+        }
+      } else if (id === 'mercari') {
+        if (res.breakdown[0]) items.push({ label: bd.mercariFlat, amount: res.breakdown[0].amount, note: bd.noteMercari });
+      } else if (id === 'depop') {
+        if (res.breakdown[0]) items.push({ label: bd.depopSelling, amount: res.breakdown[0].amount, note: bd.noteDepopZero });
+        if (res.breakdown[1]) {
+          items.push({
+            label: bd.depopPayments,
+            amount: res.breakdown[1].amount,
+            note: `${bd.noteTaxIncl} (${fmtUsd(res.buyerTotalWithTax)})`,
+          });
+        }
+        if (res.breakdown[2]) items.push({ label: `${bd.depopBoost} (${adPct}%)`, amount: res.breakdown[2].amount });
+      } else if (id === 'amazon') {
+        if (res.breakdown[0]) items.push({ label: bd.amazonRef, amount: res.breakdown[0].amount, note: bd.noteAmazonRef });
+        if (res.breakdown[1]) {
+          items.push({
+            label: inp.amazonProPlan ? `${bd.amazonPro} ($39.99 / ${mo})` : bd.amazonInd,
+            amount: res.breakdown[1].amount,
+            note: inp.amazonProPlan ? undefined : bd.noteAmazonInd,
+          });
+        }
+        if (res.breakdown[2]) items.push({ label: `${bd.amazonPpc} (${adPct}%)`, amount: res.breakdown[2].amount });
+      } else if (id === 'shopify') {
+        if (res.breakdown[0]) {
+          items.push({
+            label: bd.shopifyCard,
+            amount: res.breakdown[0].amount,
+            note: `${bd.noteTaxIncl} (${fmtUsd(res.buyerTotalWithTax)})`,
+          });
+        }
+        if (res.breakdown[1]) {
+          items.push({
+            label: `${bd.shopifySub} ($39 / ${mo})`,
+            amount: res.breakdown[1].amount,
+            note: bd.noteShopifyAnnual,
+          });
+        }
+        if (res.breakdown[2]) items.push({ label: `${bd.shopifyAd} (${adPct}%)`, amount: res.breakdown[2].amount });
+      }
+      return items;
+    }
+
+    function syncSliderFill() {
+      const min = Number(slider.min) || 5;
+      const max = Number(slider.max) || 500;
+      const val = Number(slider.value) || min;
+      const pct = Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100));
+      slider.style.setProperty('--pct', `${pct.toFixed(1)}%`);
+    }
+
+    function render() {
+      const inp = getInput();
+      const targetNet = Math.max(0, Number(targetInput.value) || 0);
+
+      if (shipTip) {
+        shipTip.classList.toggle('hidden', inp.sellerShippingCost <= 0);
+      }
+
+      root.querySelectorAll<HTMLButtonElement>('[data-lfc-tax]').forEach((btn) => {
+        const v = Number(btn.dataset.lfcTax);
+        btn.classList.toggle('is-active', Math.abs(v - inp.salesTaxPct) < 0.02);
+      });
+
+      const baseResults = compareAllMarketplaces(inp);
+      type RowItem = { res: MarketplaceResult; reqPrice: number; effInp: FeeInput };
+
+      let ranked: RowItem[];
+      if (mode === 'reverse') {
+        ranked = baseResults
+          .map((r) => {
+            const reqPrice = r.targetPriceForNet(targetNet);
+            const effInp: FeeInput = { ...inp, salePrice: reqPrice };
+            const exact = calculateMarketplaceFee(r.marketplace, effInp);
+            return { res: exact, reqPrice, effInp };
+          })
+          .sort((a, b) => a.reqPrice - b.reqPrice);
+      } else {
+        ranked = baseResults.map((r) => ({ res: r, reqPrice: inp.salePrice, effInp: inp }));
+      }
+
+      const bestItem = ranked[0];
+      const worstItem = ranked[ranked.length - 1];
+      const ebayItem = ranked.find((x) => x.res.marketplace.id === 'ebay') || bestItem;
+      const spread =
+        mode === 'reverse'
+          ? Math.max(0, worstItem.reqPrice - bestItem.reqPrice)
+          : Math.max(0, bestItem.res.netProfit - worstItem.res.netProfit);
+
+      // Update X-ray box
+      if (xrayDrag) xrayDrag.textContent = `+${fmtUsd(ebayItem.res.taxFeeDrag)} ${ui.xrayOnEbay}`;
+      if (xrayCopy) {
+        xrayCopy.innerHTML = ui.xrayTemplate
+          .replace('{taxPct}', String(inp.salesTaxPct))
+          .replace('{taxAmt}', fmtUsd(ebayItem.res.salesTaxAmount))
+          .replace('{drag}', fmtUsd(ebayItem.res.taxFeeDrag));
+      }
+
+      // Update KPI strip
+      if (mode === 'reverse') {
+        if (kpiWinLbl) kpiWinLbl.textContent = ui.kpiBestReverseLabel;
+        if (kpiWinVal) kpiWinVal.textContent = `${bestItem.res.marketplace.shortName} · ${fmtUsd(bestItem.reqPrice)}`;
+        if (kpiWinSub) kpiWinSub.textContent = `${ui.kpiLowestListPrefix}${fmtUsd(targetNet)} ${ui.kpiForNetSuffix}`;
+        if (kpiSaveLbl) kpiSaveLbl.textContent = ui.kpiSpreadReverseLabel;
+        if (kpiSaveVal) kpiSaveVal.textContent = `-${fmtUsd(spread)}`;
+        if (kpiSaveSub) kpiSaveSub.textContent = `${ui.kpiVsPrefix}${worstItem.res.marketplace.shortName} (${fmtUsd(worstItem.reqPrice)})`;
+        if (ledgerHead) ledgerHead.textContent = ui.ledgerHeadingReverse;
+      } else {
+        if (kpiWinLbl) kpiWinLbl.textContent = ui.kpiBestLabel;
+        if (kpiWinVal) kpiWinVal.textContent = `${bestItem.res.marketplace.shortName} · ${fmtUsd(bestItem.res.netProfit)}`;
+        if (kpiWinSub) {
+          kpiWinSub.textContent = `${bestItem.res.profitMarginPct.toFixed(1)}% ${ui.kpiMarginWord} · ${fmtUsd(bestItem.res.totalFees)} ${ui.kpiFeeWord}`;
+        }
+        if (kpiSaveLbl) kpiSaveLbl.textContent = ui.kpiSpreadLabel;
+        if (kpiSaveVal) kpiSaveVal.textContent = `${ui.kpiSavePrefix}${fmtUsd(spread)}${ui.kpiPerOrder}`;
+        if (kpiSaveSub) {
+          kpiSaveSub.textContent = `${ui.kpiVsPrefix}${worstItem.res.marketplace.shortName} (${fmtUsd(worstItem.res.totalFees)} ${ui.kpiFeeWord})`;
+        }
+        if (ledgerHead) ledgerHead.textContent = ui.ledgerHeadingForward;
+      }
+      if (kpiTaxVal) kpiTaxVal.textContent = fmtUsd(ebayItem.res.taxFeeDrag);
+      if (kpiTaxSub) kpiTaxSub.textContent = `${ui.kpiOnTaxPrefix}${fmtUsd(ebayItem.res.salesTaxAmount)}${ui.kpiCollectedTaxSuffix}`;
+
+      // Sticky mobile bar
+      if (mbLbl) mbLbl.textContent = mode === 'reverse' ? ui.kpiBestReverseLabel : ui.kpiBestLabel;
+      if (mbVal) {
+        mbVal.textContent =
+          mode === 'reverse'
+            ? `${bestItem.res.marketplace.shortName} ${fmtUsd(bestItem.reqPrice)} (-${fmtUsd(spread)})`
+            : `${bestItem.res.marketplace.shortName} ${fmtSigned(bestItem.res.netProfit)} (+${fmtUsd(spread)})`;
+      }
+
+      // Render rows
+      rowsEl.innerHTML = ranked
+        .map((item, idx) => {
+          const res = item.res;
+          const m = res.marketplace;
+          const meta = locMeta[m.id];
+          const isTop = idx === 0;
+          const isWorst = idx === ranked.length - 1;
+          const isSel = selectedId === m.id;
+          const delta =
+            mode === 'reverse'
+              ? worstItem.reqPrice - item.reqPrice
+              : res.netProfit - worstItem.res.netProfit;
+          const payoutPct =
+            res.grossCollected > 0
+              ? Math.max(8, Math.min(100, ((res.grossCollected - res.totalFees) / res.grossCollected) * 100))
+              : 50;
+          const barGrad = isTop
+            ? 'linear-gradient(90deg, #635BFF 0%, #00B87C 100%)'
+            : isWorst
+              ? 'linear-gradient(90deg, #FF6B8B 0%, #DF1B41 100%)'
+              : 'linear-gradient(90deg, #635BFF 0%, #00B8D9 100%)';
+          const rateCls =
+            res.effectiveFeePct >= 18 ? ' is-danger' : res.effectiveFeePct >= 12 ? ' is-warn' : ' is-good';
+          const goHref = affiliateSlugs.includes(m.slug)
+            ? `/api/go?p=${encodeURIComponent(m.slug)}&pos=${encodeURIComponent(posTag)}`
+            : meta.officialUrl;
+          const goRel = affiliateSlugs.includes(m.slug)
+            ? 'sponsored nofollow noopener noreferrer'
+            : 'noopener noreferrer';
+          const bdItems = localizeBreakdownClient(res, item.effInp);
+
+          const rightPrimary =
+            mode === 'reverse'
+              ? `<div class="lfc-profit-amt tabular${isTop ? ' is-pos' : ''}">${fmtUsd(item.reqPrice)}</div>
+                 <div class="lfc-profit-meta">
+                   <span class="tabular lfc-margin-txt">${escHtml(ui.reverseListLabel)}</span>
+                   ${delta > 0.01 ? `<span class="lfc-delta-pill is-save tabular">-${fmtUsd(delta)}</span>` : `<span class="lfc-delta-pill is-base tabular">${escHtml(ui.baselineLabel)}</span>`}
+                 </div>`
+              : `<div class="lfc-profit-amt tabular${res.netProfit < 0 ? ' is-neg' : isTop ? ' is-pos' : ''}">${fmtUsd(res.netProfit)}</div>
+                 <div class="lfc-profit-meta">
+                   <span class="tabular lfc-margin-txt">${res.profitMarginPct.toFixed(1)}${escHtml(ui.marginSuffix)}</span>
+                   ${delta > 0.01 ? `<span class="lfc-delta-pill is-save tabular">+${fmtUsd(delta)}</span>` : `<span class="lfc-delta-pill is-base tabular">${escHtml(ui.baselineLabel)}</span>`}
+                 </div>`;
+
+          return `
+            <div class="lfc-row${isSel ? ' is-selected' : ''}${isWorst ? ' is-highest-fee' : ''}" data-lfc-row="${m.id}">
+              <div class="lfc-row-main" role="button" tabindex="0" aria-expanded="${isSel ? 'true' : 'false'}">
+                <div class="lfc-row-id">
+                  <div class="lfc-rank-badge tabular">${idx + 1}</div>
+                  <div class="lfc-icon" style="background:${meta.ico.bg};color:${meta.ico.fg}">${escHtml(meta.ico.mono)}</div>
+                  <div class="lfc-id-meta">
+                    <div class="lfc-name-line">
+                      <span class="lfc-name">${escHtml(meta.displayName)}</span>
+                      ${isTop ? `<span class="lfc-pill-best">${escHtml(ui.pillBest)}</span>` : ''}
+                      ${focusSlug === m.id ? `<span class="lfc-pill-focus">${escHtml(ui.pillFocus)}</span>` : ''}
+                      ${isWorst && !isTop ? `<span class="lfc-pill-warn">${escHtml(ui.pillWorst)}</span>` : ''}
+                    </div>
+                    <div class="lfc-sub-line">${escHtml(meta.headlineRate)}</div>
+                  </div>
+                </div>
+                <div class="lfc-row-fees">
+                  <div class="lfc-fee-line">
+                    <span class="tabular lfc-fee-amt">-${fmtUsd(res.totalFees)}</span>
+                    <span class="lfc-rate-chip tabular${rateCls}">${res.effectiveFeePct.toFixed(1)}${escHtml(ui.feeChipSuffix)}</span>
+                  </div>
+                  <div class="lfc-payout-line tabular">
+                    <span>${escHtml(ui.payoutLabel)} <strong>${fmtUsd(res.netPayout)}</strong></span>
+                    <span>·</span>
+                    <span>${escHtml(ui.breakEvenLabel)} <strong>${fmtUsd(res.breakEvenPrice)}</strong></span>
+                  </div>
+                </div>
+                <div class="lfc-row-profit">${rightPrimary}</div>
+              </div>
+              <div class="lfc-meter">
+                <div class="lfc-meter-track">
+                  <div class="lfc-meter-fill" style="width:${payoutPct.toFixed(1)}%;background:${barGrad}"></div>
+                </div>
+                <span class="lfc-meter-lbl tabular">
+                  ${res.taxFeeDrag > 0 ? `+${fmtUsd(res.taxFeeDrag)}${escHtml(ui.taxDragSuffix)}` : escHtml(ui.zeroTaxDrag)}${(100 - res.effectiveFeePct).toFixed(1)}${escHtml(ui.keptSuffix)}
+                </span>
+              </div>
+              <div class="lfc-row-detail${isSel ? '' : ' hidden'}" data-lfc-detail="${m.id}">
+                <div class="lfc-detail-grid">
+                  <div class="lfc-breakdown-list">
+                    <div class="lfc-detail-kicker">${escHtml(ui.breakdownTitle)}</div>
+                    ${bdItems
+                      .map(
+                        (b) => `
+                      <div class="lfc-bd-line">
+                        <div>
+                          <span class="lfc-bd-label">${escHtml(b.label)}</span>
+                          ${b.note ? `<span class="lfc-bd-note">${escHtml(b.note)}</span>` : ''}
+                        </div>
+                        <span class="lfc-bd-val tabular">${fmtUsd(b.amount)}</span>
+                      </div>`
+                      )
+                      .join('')}
+                    <div class="lfc-bd-line lfc-bd-line--total">
+                      <span class="lfc-bd-label">${escHtml(ui.totalFeesLabel)}</span>
+                      <span class="lfc-bd-val tabular">${fmtUsd(res.totalFees)} (${res.effectiveFeePct.toFixed(1)}%)</span>
+                    </div>
+                  </div>
+                  <div class="lfc-detail-side">
+                    <div class="lfc-trap-box">
+                      <div class="lfc-trap-kicker">${escHtml(ui.watchOutPrefix)}${escHtml(meta.hiddenTrapLabel)}</div>
+                      <p class="lfc-trap-text">${escHtml(meta.hiddenTrapDetail)}</p>
+                    </div>
+                    <div class="lfc-detail-actions">
+                      <a href="${escHtml(meta.calcPath)}" class="lfc-detail-link">${escHtml(meta.shortName)} ${escHtml(ui.deepDiveCta)}</a>
+                      <a href="${escHtml(goHref)}" target="_blank" rel="${goRel}" class="lfc-official-btn">${escHtml(meta.shortName)} ${escHtml(ui.sellerCenterCta)}</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>`;
+        })
+        .join('');
+
+      // Update Waterfall Strip
+      const activeItem =
+        (selectedId && ranked.find((x) => x.res.marketplace.id === selectedId)) ||
+        (focusSlug && ranked.find((x) => x.res.marketplace.id === focusSlug)) ||
+        bestItem;
+      const af = activeItem.res;
+      const effShip = af.marketplace.id === 'poshmark' && inp.poshmarkBuyerPaysShip ? 0 : inp.sellerShippingCost;
+
+      if (wfName) wfName.textContent = locMeta[af.marketplace.id].displayName;
+      if (wfEff) wfEff.textContent = `${af.effectiveFeePct.toFixed(2)}% (${fmtUsd(af.totalFees)})`;
+      if (wfBuyer) wfBuyer.textContent = fmtUsd(af.buyerTotalWithTax);
+      if (wfBuyerSub) wfBuyerSub.textContent = `${ui.wfGrossPrefix}${fmtUsd(af.grossCollected)} + ${fmtUsd(af.salesTaxAmount)} ${ui.wfTaxSuffix}`;
+      if (wfFees) wfFees.textContent = `-${fmtUsd(af.totalFees)}`;
+      if (wfFeesSub) wfFeesSub.textContent = af.taxFeeDrag > 0 ? `${ui.wfIncludesTaxDrag}${fmtUsd(af.taxFeeDrag)}` : ui.wfZeroTaxDrag;
+      if (wfCosts) wfCosts.textContent = `-${fmtUsd(effShip + inp.cogs)}`;
+      if (wfCostsSub) wfCostsSub.textContent = `${ui.wfShipLabel} ${fmtUsd(effShip)} + ${ui.wfCogsLabel} ${fmtUsd(inp.cogs)}`;
+      if (wfNet) wfNet.textContent = fmtUsd(af.netProfit);
+      if (wfNetSub) wfNetSub.textContent = `${ui.breakEvenLabel} ${fmtUsd(af.breakEvenPrice)} · ROI ${af.roiPct.toFixed(0)}%`;
+
+      const baseP = activeItem.reqPrice;
+      const calcAt = (mult: number) =>
+        calculateMarketplaceFee(MARKETPLACE_BY_ID[af.marketplace.id], { ...activeItem.effInp, salePrice: baseP * mult });
+      if (wfOff10) wfOff10.textContent = `-10% (${fmtUsd(baseP * 0.9)}): ${fmtSigned(calcAt(0.9).netProfit)}`;
+      if (wfOff15) wfOff15.textContent = `-15% (${fmtUsd(baseP * 0.85)}): ${fmtSigned(calcAt(0.85).netProfit)}`;
+      if (wfOff20) wfOff20.textContent = `-20% (${fmtUsd(baseP * 0.8)}): ${fmtSigned(calcAt(0.8).netProfit)}`;
+      if (wfOffBe) wfOffBe.textContent = `${ui.wfWalkAway}${fmtUsd(af.breakEvenPrice)}`;
+
+      window.dispatchEvent(
+        new CustomEvent('feeshelf:calc-update', {
+          detail: {
+            mode,
+            spread,
+            best: bestItem.res,
+            worst: worstItem.res,
+            ebayTaxDrag: ebayItem.res.taxFeeDrag,
+          },
+        })
+      );
+    }
+
+    // Mode toggle
+    root.querySelectorAll<HTMLButtonElement>('[data-lfc-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.lfcMode === 'reverse' ? 'reverse' : 'forward';
+        if (nextMode === mode) return;
+        mode = nextMode;
+        root.querySelectorAll<HTMLButtonElement>('[data-lfc-mode]').forEach((b) => {
+          const active = b.dataset.lfcMode === mode;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        const isRev = mode === 'reverse';
+        saleInput.classList.toggle('hidden', isRev);
+        targetInput.classList.toggle('hidden', !isRev);
+        primaryLabel.textContent = isRev ? ui.targetNetLabel : ui.salePriceLabel;
+        primaryLabel.setAttribute('for', isRev ? 'lfc-target-net' : 'lfc-sale-price');
+        primaryHint.textContent = isRev ? ui.targetNetHint : ui.salePriceHint;
+        slider.min = '5';
+        slider.max = isRev ? '250' : '500';
+        slider.value = String(
+          Math.min(Number(slider.max), Math.max(5, Number(isRev ? targetInput.value : saleInput.value) || 25))
+        );
+        syncSliderFill();
+        window.dispatchEvent(new Event('feeshelf:silk-pulse'));
+        render();
+      });
+    });
+
+    // Presets
+    root.querySelectorAll<HTMLButtonElement>('[data-lfc-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.lfcPreset || 'hoodie'];
+        if (!p) return;
+        root.querySelectorAll<HTMLButtonElement>('[data-lfc-preset]').forEach((b) =>
+          b.classList.toggle('is-active', b === btn)
+        );
+        saleInput.value = String(p.salePrice);
+        cogsInput.value = String(p.cogs);
+        sellerShipInput.value = String(p.sellerShip);
+        buyerShipInput.value = String(p.buyerShip);
+        ebayCatSelect.value = p.ebayCategory;
+        etsyCheck.checked = p.etsyOffsiteAds;
+        poshCheck.checked = p.poshmarkBuyerPaysShip;
+        adRateInput.value = String(p.adRatePct);
+        if (mode === 'forward') {
+          slider.value = String(Math.min(500, Math.max(5, p.salePrice)));
+          syncSliderFill();
+        }
+        window.dispatchEvent(new Event('feeshelf:silk-pulse'));
+        render();
+      });
+    });
+
+    // State tax quick chips
+    root.querySelectorAll<HTMLButtonElement>('[data-lfc-tax]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        taxInput.value = btn.dataset.lfcTax || '8';
+        render();
+      });
+    });
+
+    // Slider sync
+    slider.addEventListener('input', () => {
+      if (mode === 'reverse') targetInput.value = slider.value;
+      else saleInput.value = slider.value;
+      syncSliderFill();
+      render();
+    });
+
+    saleInput.addEventListener('input', () => {
+      if (mode === 'forward') {
+        slider.value = String(Math.min(500, Math.max(5, Number(saleInput.value) || 5)));
+        syncSliderFill();
+      }
+      render();
+    });
+
+    targetInput.addEventListener('input', () => {
+      if (mode === 'reverse') {
+        slider.value = String(Math.min(250, Math.max(5, Number(targetInput.value) || 5)));
+        syncSliderFill();
+      }
+      render();
+    });
+
+    [cogsInput, sellerShipInput, buyerShipInput, taxInput, ebayCatSelect, adRateInput, monthlyInput, etsyCheck, amazonCheck, poshCheck].forEach(
+      (el) => {
+        el.addEventListener('input', render);
+        el.addEventListener('change', render);
+      }
+    );
+
+    // Row click / keyboard toggle
+    const toggleRow = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      if (!el || el.closest('a')) return;
+      const row = el.closest<HTMLElement>('[data-lfc-row]');
+      if (!row) return;
+      const id = row.dataset.lfcRow as MarketplaceId;
+      selectedId = selectedId === id ? null : id;
+      render();
+    };
+
+    rowsEl.addEventListener('click', (e) => toggleRow(e.target));
+    rowsEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const el = e.target as HTMLElement | null;
+        if (el && el.classList.contains('lfc-row-main')) {
+          e.preventDefault();
+          toggleRow(e.target);
+        }
+      }
+    });
+
+    if (mbCta) {
+      mbCta.addEventListener('click', () => {
+        rowsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    syncSliderFill();
+    render();
+  });
+</script>

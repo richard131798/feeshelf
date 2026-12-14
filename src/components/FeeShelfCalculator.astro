@@ -1,0 +1,3059 @@
+---
+import { SITE } from '../config/site';
+import {
+  MARKETPLACES,
+  compareAllMarketplaces,
+  fmtUsd,
+  type FeeInput,
+  type MarketplaceId,
+} from '../data/marketplaces';
+
+interface Props {
+  defaultPlatform?: MarketplaceId;
+  defaultPrice?: number;
+  defaultCogs?: number;
+  defaultShip?: number;
+  compact?: boolean;
+}
+
+const {
+  defaultPlatform,
+  defaultPrice = 60,
+  defaultCogs = 18,
+  defaultShip = 6,
+  compact = false,
+} = Astro.props;
+
+const initialInput: FeeInput = {
+  salePrice: defaultPrice,
+  buyerShipping: 0,
+  sellerShippingCost: defaultShip,
+  cogs: defaultCogs,
+  salesTaxPct: 8,
+  adRatePct: 0,
+  etsyOffsiteAds: false,
+  amazonProPlan: false,
+  poshmarkBuyerPaysShip: false,
+  ebayCategory: 'standard',
+  monthlyOrders: 20,
+};
+
+const fmtSignedUsd = (n: number): string => (n > 0 ? `+${fmtUsd(n)}` : fmtUsd(n));
+
+const initialResults = compareAllMarketplaces(initialInput);
+const initialBest = initialResults[0];
+const initialWorst = initialResults[initialResults.length - 1];
+const initialSpread = Math.max(0, initialBest.netProfit - initialWorst.netProfit);
+const initialEbay = initialResults.find((r) => r.marketplace.id === 'ebay') || initialResults[0];
+const initialFocus =
+  (defaultPlatform && initialResults.find((r) => r.marketplace.id === defaultPlatform)) ||
+  initialBest;
+
+const affiliateSlugs = (SITE.defaultAffiliates || [])
+  .filter((a: any) => a && a.enabled && /^https?:\/\//i.test(String(a.url || '')))
+  .map((a: any) => String(a.slug));
+
+const clientConfig = {
+  defaultPlatform: defaultPlatform || null,
+  defaultPrice,
+  defaultCogs,
+  defaultShip,
+  compact,
+  siteUrl: SITE.url,
+  affiliateSlugs,
+};
+
+const iconBgMap: Record<MarketplaceId, { bg: string; fg: string; mono: string }> = {
+  depop: { bg: '#FEE2E2', fg: '#B91C1C', mono: 'DP' },
+  shopify: { bg: '#DCFCE7', fg: '#006644', mono: 'SH' },
+  mercari: { bg: '#EDE9FE', fg: '#4F46E5', mono: 'MC' },
+  etsy: { bg: '#FFEDD5', fg: '#C2410C', mono: 'ET' },
+  ebay: { bg: '#DBEAFE', fg: '#1D4ED8', mono: 'eB' },
+  amazon: { bg: '#FEF3C7', fg: '#B45309', mono: 'AZ' },
+  poshmark: { bg: '#FFE4E6', fg: '#9F1239', mono: 'PM' },
+};
+
+const embedSrc = defaultPlatform
+  ? `${SITE.url}/${defaultPlatform}-fee-calculator/?embed=1`
+  : `${SITE.url}/?embed=1`;
+const embedSnippet = `<iframe src="${embedSrc}" width="100%" height="780" style="border:1px solid rgba(10,37,64,0.1);border-radius:16px;" loading="lazy" title="FeeShelf 2026 Marketplace Fee Calculator"></iframe>`;
+---
+
+<section
+  id="calculator"
+  class="fs-calc-root"
+  data-track-sec="calculator"
+  data-config={JSON.stringify(clientConfig)}
+>
+  <div class="fs-workspace">
+    <!-- LEFT COLUMN: Stripe-Grade Input Deck -->
+    <div class="fs-stack">
+      <div class="silk-card fs-input-card">
+        <div class="fs-card-header">
+          <div>
+            <div class="fs-card-title">Order Economics</div>
+            <div class="fs-card-sub">Instant 0ms math across all 7 US schedules</div>
+          </div>
+          <!-- Mode Switcher -->
+          <div class="fs-mode-switch" role="tablist" aria-label="Calculation Mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              class="fs-mode-btn is-active"
+              data-mode="forward"
+            >
+              Forward Profit
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              class="fs-mode-btn"
+              data-mode="reverse"
+            >
+              Reverse Target Net
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 One-Click Realistic Presets (2+3 balanced 6-col grid, zero orphan card) -->
+        <div class="fs-preset-grid" aria-label="Realistic Order Presets">
+          <button type="button" class="fs-preset-btn is-active" data-preset="hoodie">
+            <span class="fs-preset-title">Vintage Hoodie $60</span>
+            <span class="fs-preset-meta tabular">$18 cost · $6 ship</span>
+          </button>
+          <button type="button" class="fs-preset-btn" data-preset="sneakers">
+            <span class="fs-preset-title">Sneakers $220 · 8%</span>
+            <span class="fs-preset-meta tabular">$120 cost · eBay 8%</span>
+          </button>
+          <button type="button" class="fs-preset-btn" data-preset="digital">
+            <span class="fs-preset-title">Etsy Digital</span>
+            <span class="fs-preset-meta tabular">$12 · $0 ship</span>
+          </button>
+          <button type="button" class="fs-preset-btn" data-preset="mug">
+            <span class="fs-preset-title">Handmade Mug</span>
+            <span class="fs-preset-meta tabular">$38 · Offsite Ads</span>
+          </button>
+          <button type="button" class="fs-preset-btn" data-preset="boots">
+            <span class="fs-preset-title">Heavy Boots · 4 lb</span>
+            <span class="fs-preset-meta tabular">$75 · Buyer Label</span>
+          </button>
+        </div>
+
+        <!-- Primary Amount Box (Sale Price in Forward / Target Net in Reverse) -->
+        <div class="fs-amount-box" data-primary-box>
+          <div class="fs-amount-top">
+            <label for="fs-sale-price" class="fs-amount-label" data-primary-label>Item Sale Price</label>
+            <span class="fs-amount-hint tabular" data-primary-hint>$5 – $500 slider</span>
+          </div>
+          <div class="fs-amount-row">
+            <span class="fs-currency-prefix">$</span>
+            <input
+              id="fs-sale-price"
+              name="sale_price"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="0.5"
+              value={String(defaultPrice)}
+              class="fs-amount-input"
+              aria-label="Item Sale Price in USD"
+            />
+            <input
+              id="fs-target-net"
+              name="target_net"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="1"
+              value="25"
+              class="fs-amount-input hidden"
+              aria-label="Target Net Profit in USD"
+            />
+            <span class="fs-currency-badge">USD</span>
+          </div>
+        </div>
+
+        <div class="fs-slider-wrap">
+          <input
+            type="range"
+            class="silk-slider"
+            data-primary-slider
+            min="5"
+            max="500"
+            step="1"
+            value={String(Math.min(500, Math.max(5, defaultPrice)))}
+            aria-label="Adjust amount"
+            style={`--pct:${(((Math.min(500, Math.max(5, defaultPrice)) - 5) / 495) * 100).toFixed(1)}%`}
+          />
+        </div>
+
+        <!-- Core 4 Cost & Tax Inputs -->
+        <div class="fs-field-grid">
+          <label class="fs-field">
+            <span class="fs-field-label">Item Cost (COGS)</span>
+            <div class="fs-field-wrap">
+              <span class="fs-prefix">$</span>
+              <input name="cogs" type="number" inputmode="decimal" min="0" step="0.5" value={String(defaultCogs)} class="fs-input tabular" />
+            </div>
+          </label>
+          <label class="fs-field">
+            <span class="fs-field-label">Seller Shipping Cost</span>
+            <div class="fs-field-wrap">
+              <span class="fs-prefix">$</span>
+              <input name="seller_shipping" type="number" inputmode="decimal" min="0" step="0.25" value={String(defaultShip)} class="fs-input tabular" />
+            </div>
+          </label>
+          <label class="fs-field">
+            <span class="fs-field-label">Buyer-Paid Shipping</span>
+            <div class="fs-field-wrap">
+              <span class="fs-prefix">$</span>
+              <input name="buyer_shipping" type="number" inputmode="decimal" min="0" step="0.25" value="0" class="fs-input tabular" />
+            </div>
+          </label>
+          <label class="fs-field">
+            <span class="fs-field-label">Buyer Sales Tax %</span>
+            <div class="fs-field-wrap">
+              <input name="sales_tax_pct" type="number" inputmode="decimal" min="0" max="15" step="0.25" value="8" class="fs-input tabular" />
+              <span class="fs-suffix">%</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- US State Sales Tax Quick Chips -->
+        <div class="fs-tax-chips" role="group" aria-label="US State Sales Tax Presets">
+          <span class="fs-tax-chips-lbl">State tax:</span>
+          <button type="button" class="fs-tax-chip tabular" data-tax-chip="0">0% OR/DE</button>
+          <button type="button" class="fs-tax-chip tabular" data-tax-chip="6">6% FL</button>
+          <button type="button" class="fs-tax-chip tabular" data-tax-chip="8.25">8.25% TX</button>
+          <button type="button" class="fs-tax-chip tabular" data-tax-chip="8.88">8.88% NY</button>
+          <button type="button" class="fs-tax-chip tabular" data-tax-chip="9.5">9.5% CA</button>
+        </div>
+
+        <!-- Contextual Pirate Ship Shipping Hook (auto-hidden when seller ship = $0) -->
+        <div class={`fs-ship-tip embed-hide${defaultShip <= 0 ? ' hidden' : ''}`} data-ship-tip>
+          <span>Paying retail USPS? Commercial rates save ~$3/label · </span>
+          <a href="/api/go?p=pirateship&pos=ship_hint" target="_blank" rel="sponsored nofollow noopener noreferrer">Check Pirate Ship ($0/mo) →</a>
+        </div>
+
+        <!-- Platform-Specific Rules & Toggles -->
+        <div class="fs-rules-box">
+          <div class="fs-rules-head">
+            <span>Platform Rules &amp; Volume</span>
+            <span class="fs-rules-note tabular">2026-Q4 US schedules</span>
+          </div>
+
+          <div class="fs-field-grid fs-field-grid--3">
+            <label class="fs-field">
+              <span class="fs-field-label">eBay Category</span>
+              <select name="ebay_category" class="fs-select">
+                <option value="standard" selected>Standard (13.6%)</option>
+                <option value="sneakers150">Sneakers $150+ (8%)</option>
+                <option value="books">Books / Media (15.3%)</option>
+                <option value="guitars">Guitars (6.7%)</option>
+              </select>
+            </label>
+            <label class="fs-field">
+              <span class="fs-field-label">Ad / Boost %</span>
+              <div class="fs-field-wrap">
+                <input name="ad_rate_pct" type="number" inputmode="decimal" min="0" max="30" step="0.5" value="0" class="fs-input tabular" />
+                <span class="fs-suffix">%</span>
+              </div>
+            </label>
+            <label class="fs-field">
+              <span class="fs-field-label">Orders / Mo</span>
+              <div class="fs-field-wrap">
+                <input name="monthly_orders" type="number" inputmode="numeric" min="1" max="5000" step="1" value="20" class="fs-input tabular" />
+              </div>
+            </label>
+          </div>
+
+          <div class="fs-toggle-row">
+            <label class="fs-toggle">
+              <input name="etsy_offsite_ads" type="checkbox" class="fs-check" />
+              <span class="fs-toggle-track" aria-hidden="true"></span>
+              <span class="fs-toggle-text">
+                <strong>Etsy Offsite Ads (+15%)</strong>
+                <span>Mandatory 12% over $10k/yr</span>
+              </span>
+            </label>
+            <label class="fs-toggle">
+              <input name="amazon_pro_plan" type="checkbox" class="fs-check" />
+              <span class="fs-toggle-track" aria-hidden="true"></span>
+              <span class="fs-toggle-text">
+                <strong>Amazon Pro ($39.99/mo)</strong>
+                <span>Replaces $0.99/item fee</span>
+              </span>
+            </label>
+            <label class="fs-toggle fs-toggle--full">
+              <input name="poshmark_buyer_ship" type="checkbox" class="fs-check" />
+              <span class="fs-toggle-track" aria-hidden="true"></span>
+              <span class="fs-toggle-text">
+                <strong>Poshmark Buyer Label</strong>
+                <span>$0 seller ship (&le; 5 lb USPS Priority)</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Tax-on-Fee X-Ray Warning Box (Silk Fintech Coral Callout) -->
+        <div class="xray-box fs-xray-card" data-xray-box>
+          <div class="fs-xray-head">
+            <span class="fs-xray-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              Hidden Tax-on-Fee Drag X-Ray
+            </span>
+            <span class="fs-xray-total tabular" data-xray-drag>+{fmtUsd(initialEbay.taxFeeDrag)} on eBay</span>
+          </div>
+          <p class="fs-xray-copy" data-xray-copy>
+            At 8% buyer sales tax ({fmtUsd(initialEbay.salesTaxAmount)}), eBay charges 13.6% on the tax itself — silently trimming <strong class="tabular">{fmtUsd(initialEbay.taxFeeDrag)}</strong> per order. Mercari, Poshmark &amp; Amazon charge <strong>$0.00</strong> on sales tax.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Above-the-Fold Live Ranked Comparison Stage -->
+    <div class="fs-stack" data-immersive-stage>
+      <!-- Hero Winner KPI Strip + Action Bar -->
+      <div class="silk-card fs-ledger-card">
+        <div class="fs-winner-strip">
+          <div class="fs-kpi fs-kpi--winner">
+            <div class="fs-kpi-label" data-kpi-win-label>#1 Highest Net Profit</div>
+            <div class="fs-kpi-val emerald tabular" data-kpi-win-val>
+              {initialBest.marketplace.shortName} · {fmtUsd(initialBest.netProfit)}
+            </div>
+            <div class="fs-kpi-sub tabular" data-kpi-win-sub>
+              {initialBest.profitMarginPct.toFixed(1)}% margin · {fmtUsd(initialBest.totalFees)} total fee
+            </div>
+          </div>
+
+          <div class="fs-kpi">
+            <div class="fs-kpi-label" data-kpi-save-label>Advantage vs Highest-Fee</div>
+            <div class="fs-kpi-val indigo tabular" data-kpi-save-val>
+              Save {fmtUsd(initialSpread)}/order
+            </div>
+            <div class="fs-kpi-sub tabular" data-kpi-save-sub>
+              vs {initialWorst.marketplace.shortName} ({fmtUsd(initialWorst.totalFees)} fee)
+            </div>
+          </div>
+
+          <div class="fs-kpi fs-kpi--coral">
+            <div class="fs-kpi-label">Tax-on-Fee Drag (eBay)</div>
+            <div class="fs-kpi-val coral tabular" data-kpi-tax-val>
+              {fmtUsd(initialEbay.taxFeeDrag)}/order
+            </div>
+            <div class="fs-kpi-sub tabular" data-kpi-tax-sub>
+              On {fmtUsd(initialEbay.salesTaxAmount)} collected tax
+            </div>
+          </div>
+        </div>
+
+        <!-- Workspace Header & Instant Actions -->
+        <div class="fs-ledger-bar">
+          <div>
+            <div class="fs-card-title" data-ledger-heading>All 7 Marketplaces Ranked by Net Profit</div>
+            <div class="fs-card-sub" data-ledger-sub>Click any row to inspect the itemized fee waterfall &amp; hidden traps</div>
+          </div>
+          <div class="fs-action-row embed-hide">
+            <button type="button" class="silk-action-btn" data-act="export-csv" title="Download 7-marketplace audit as RFC-4180 CSV">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>CSV</span>
+            </button>
+            <button type="button" class="silk-action-btn" data-act="export-png" title="Download 1080×1350 shareable comparison PNG">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <span>Save PNG</span>
+            </button>
+            <button type="button" class="silk-action-btn" data-act="copy-md">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Markdown</span>
+            </button>
+            <button type="button" class="silk-action-btn" data-act="copy-link">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+              </svg>
+              <span>Share Link</span>
+            </button>
+            <button type="button" class="silk-action-btn" data-act="toggle-embed" aria-expanded="false">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="16 18 22 12 16 6"></polyline>
+                <polyline points="8 6 2 12 8 18"></polyline>
+              </svg>
+              <span>Embed</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Embed Widget Drawer -->
+        <div class="fs-embed-drawer hidden embed-hide" data-embed-drawer>
+          <div class="fs-embed-head">
+            <span class="fs-embed-title">Free Embeddable Calculator Widget</span>
+            <button type="button" class="silk-action-btn" data-act="copy-embed">Copy HTML</button>
+          </div>
+          <pre class="fs-embed-code tabular" data-embed-code>{embedSnippet}</pre>
+        </div>
+
+        <!-- 7 Ranked Marketplace Rows (SSR Pre-rendered + Live Client Updated) -->
+        <div class="fs-rows" data-rows>
+          {initialResults.map((res, idx) => {
+            const m = res.marketplace;
+            const ico = iconBgMap[m.id];
+            const isTop = idx === 0;
+            const isWorst = idx === initialResults.length - 1;
+            const isFocus = Boolean(defaultPlatform && m.id === defaultPlatform);
+            const deltaVsWorst = res.netProfit - initialWorst.netProfit;
+            const payoutPct = res.grossCollected > 0 ? Math.max(8, Math.min(100, ((res.grossCollected - res.totalFees) / res.grossCollected) * 100)) : 50;
+            const barGrad = isTop
+              ? 'linear-gradient(90deg, #635BFF 0%, #00B87C 100%)'
+              : isWorst
+                ? 'linear-gradient(90deg, #FF6B8B 0%, #DF1B41 100%)'
+                : 'linear-gradient(90deg, #635BFF 0%, #00B8D9 100%)';
+            const goHref = affiliateSlugs.includes(m.slug)
+              ? `/api/go?p=${encodeURIComponent(m.slug)}&pos=calc_row`
+              : m.officialUrl;
+            const goRel = affiliateSlugs.includes(m.slug)
+              ? 'sponsored nofollow noopener noreferrer'
+              : 'noopener noreferrer';
+
+            return (
+              <div
+                class={`fs-row${isFocus ? ' is-selected' : ''}${isWorst ? ' is-highest-fee' : ''}`}
+                data-row={m.id}
+              >
+                <div class="fs-row-main" role="button" tabindex="0" aria-expanded={isFocus ? 'true' : 'false'}>
+                  <div class="fs-row-id">
+                    <div class="fs-rank-badge tabular">{idx + 1}</div>
+                    <div class="fs-icon" style={`background:${ico.bg};color:${ico.fg}`}>{ico.mono}</div>
+                    <div class="fs-id-meta">
+                      <div class="fs-name-line">
+                        <span class="fs-name">{m.name}</span>
+                        {isTop && <span class="fs-pill-best">Highest Net</span>}
+                        {defaultPlatform === m.id && <span class="fs-pill-focus">Focused</span>}
+                        {isWorst && !isTop && <span class="fs-pill-warn">Highest Fee</span>}
+                      </div>
+                      <div class="fs-sub-line">{m.headlineRate}</div>
+                    </div>
+                  </div>
+
+                  <div class="fs-row-fees">
+                    <div class="fs-fee-line">
+                      <span class="tabular fs-fee-amt">-{fmtUsd(res.totalFees)}</span>
+                      <span class={`fs-rate-chip tabular${res.effectiveFeePct >= 18 ? ' is-danger' : res.effectiveFeePct >= 12 ? ' is-warn' : ' is-good'}`}>
+                        {res.effectiveFeePct.toFixed(1)}% fee
+                      </span>
+                    </div>
+                    <div class="fs-payout-line tabular">
+                      <span>Payout <strong>{fmtUsd(res.netPayout)}</strong></span>
+                      <span>·</span>
+                      <span>BE <strong>{fmtUsd(res.breakEvenPrice)}</strong></span>
+                    </div>
+                  </div>
+
+                  <div class="fs-row-profit">
+                    <div class={`fs-profit-amt tabular${res.netProfit < 0 ? ' is-neg' : isTop ? ' is-pos' : ''}`}>
+                      {fmtUsd(res.netProfit)}
+                    </div>
+                    <div class="fs-profit-meta">
+                      <span class="tabular fs-margin-txt">{res.profitMarginPct.toFixed(1)}% margin</span>
+                      {deltaVsWorst > 0.01 ? (
+                        <span class="fs-delta-pill is-save tabular">+{fmtUsd(deltaVsWorst)}</span>
+                      ) : (
+                        <span class="fs-delta-pill is-base tabular">Baseline</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Animated Proportional Retention Bar -->
+                <div class="fs-meter">
+                  <div class="fs-meter-track">
+                    <div class="fs-meter-fill" style={`width:${payoutPct.toFixed(1)}%;background:${barGrad}`}></div>
+                  </div>
+                  <span class="fs-meter-lbl tabular">
+                    {res.taxFeeDrag > 0 ? `+${fmtUsd(res.taxFeeDrag)} tax drag · ` : '0% tax drag · '}
+                    {(100 - res.effectiveFeePct).toFixed(1)}% kept
+                  </span>
+                </div>
+
+                <!-- Expandable Itemized Waterfall -->
+                <div class={`fs-row-detail${isFocus ? '' : ' hidden'}`} data-detail={m.id}>
+                  <div class="fs-detail-grid">
+                    <div class="fs-breakdown-list">
+                      <div class="fs-detail-kicker">Itemized 2026 Fee Breakdown</div>
+                      {res.breakdown.map((item) => (
+                        <div class="fs-bd-line">
+                          <div>
+                            <span class="fs-bd-label">{item.label}</span>
+                            {item.note && <span class="fs-bd-note">{item.note}</span>}
+                          </div>
+                          <span class="fs-bd-val tabular">{fmtUsd(item.amount)}</span>
+                        </div>
+                      ))}
+                      <div class="fs-bd-line fs-bd-line--total">
+                        <span class="fs-bd-label">Total Platform Fees</span>
+                        <span class="fs-bd-val tabular">{fmtUsd(res.totalFees)} ({res.effectiveFeePct.toFixed(1)}%)</span>
+                      </div>
+                    </div>
+
+                    <div class="fs-detail-side">
+                      <div class="fs-trap-box">
+                        <div class="fs-trap-kicker">Watch Out · {m.hiddenTrapLabel}</div>
+                        <p class="fs-trap-text">{m.hiddenTrapDetail}</p>
+                      </div>
+                      <div class="fs-detail-actions">
+                        <a href={m.calcPath} class="fs-detail-link">
+                          {m.shortName} Deep Dive →
+                        </a>
+                        <a href={goHref} target="_blank" rel={goRel} class="fs-official-btn">
+                          Open {m.shortName} Seller Center ↗
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <!-- Deep Navy Settlement Math Audit Strip (Silk Fintech #03 Signature) -->
+      <div class="waterfall-card" data-waterfall>
+        <div class="fs-wf-head">
+          <div class="fs-wf-title">
+            <span>Settlement Math Audit</span>
+            <span class="fs-wf-pill" data-wf-name>{initialFocus.marketplace.name}</span>
+          </div>
+          <div class="fs-wf-eff">
+            Effective Fee Rate: <strong class="tabular" data-wf-eff>{initialFocus.effectiveFeePct.toFixed(2)}% ({fmtUsd(initialFocus.totalFees)})</strong>
+          </div>
+        </div>
+
+        <div class="fs-wf-steps">
+          <div class="fs-wf-step">
+            <div class="fs-wf-step-lbl">1. Buyer Checkout</div>
+            <div class="fs-wf-step-val tabular" data-wf-buyer>{fmtUsd(initialFocus.buyerTotalWithTax)}</div>
+            <div class="fs-wf-step-sub tabular" data-wf-buyer-sub>
+              Gross {fmtUsd(initialFocus.grossCollected)} + {fmtUsd(initialFocus.salesTaxAmount)} tax
+            </div>
+          </div>
+          <div class="fs-wf-step">
+            <div class="fs-wf-step-lbl">2. Platform Fees</div>
+            <div class="fs-wf-step-val coral tabular" data-wf-fees>-{fmtUsd(initialFocus.totalFees)}</div>
+            <div class="fs-wf-step-sub tabular" data-wf-fees-sub>
+              {initialFocus.taxFeeDrag > 0 ? `Includes ${fmtUsd(initialFocus.taxFeeDrag)} tax drag` : '$0.00 tax-on-fee drag'}
+            </div>
+          </div>
+          <div class="fs-wf-step">
+            <div class="fs-wf-step-lbl">3. Shipping + COGS</div>
+            <div class="fs-wf-step-val tabular" data-wf-costs>-{fmtUsd(defaultShip + defaultCogs)}</div>
+            <div class="fs-wf-step-sub tabular" data-wf-costs-sub>
+              Ship {fmtUsd(defaultShip)} + COGS {fmtUsd(defaultCogs)}
+            </div>
+          </div>
+          <div class="fs-wf-step">
+            <div class="fs-wf-step-lbl">4. Net Seller Profit</div>
+            <div class="fs-wf-step-val mint tabular" data-wf-net>{fmtUsd(initialFocus.netProfit)}</div>
+            <div class="fs-wf-step-sub tabular" data-wf-net-sub>
+              BE {fmtUsd(initialFocus.breakEvenPrice)} · ROI {initialFocus.roiPct.toFixed(0)}%
+            </div>
+          </div>
+        </div>
+
+        <!-- Counteroffer Floor Bar (Reseller Negotiation Math) -->
+        <div class="mt-3 pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300 tabular" style="border-color:rgba(255,255,255,0.12)" data-wf-offers>
+          <span class="font-bold text-indigo-300 uppercase tracking-wider text-[10px]">Counteroffer Floor</span>
+          <span data-wf-offer-10>-10% offer: —</span>
+          <span data-wf-offer-15>-15% offer: —</span>
+          <span data-wf-offer-20>-20% offer: —</span>
+          <span class="text-rose-300 font-semibold" data-wf-offer-be>Walk away &lt; {fmtUsd(initialFocus.breakEvenPrice)}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Always-On Sticky Mobile Summary Bar (<768px) -->
+  <div class="sticky-mobile-bar is-active embed-hide" data-mobile-bar aria-live="polite">
+    <div class="min-w-0">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300" data-mb-label>#1 Highest Net Profit</div>
+      <div class="text-sm font-extrabold tabular truncate" data-mb-val>
+        {initialBest.marketplace.shortName} {fmtSignedUsd(initialBest.netProfit)} (+{fmtUsd(initialSpread)})
+      </div>
+    </div>
+    <button
+      type="button"
+      data-mb-cta
+      class="shrink-0 rounded-full bg-[#635BFF] px-3 py-1.5 text-xs font-bold text-white border-0 cursor-pointer whitespace-nowrap"
+    >
+      See 7 Platforms ↓
+    </button>
+  </div>
+
+  <div class="silk-toast" data-toast role="status" aria-live="polite">Copied to clipboard</div>
+</section>
+
+<style is:global>
+  .fs-calc-root {
+    width: 100%;
+    position: relative;
+    scroll-margin-top: 16px;
+  }
+
+  .fs-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .fs-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .fs-input-card {
+    padding: 16px 18px;
+  }
+  .fs-ledger-card {
+    padding: 14px 18px;
+  }
+
+  .fs-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .fs-card-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -0.015em;
+  }
+  .fs-card-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  /* Segmented Mode Switcher */
+  .fs-mode-switch {
+    display: inline-flex;
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .fs-mode-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--slate);
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+  }
+  .fs-mode-btn:hover {
+    color: var(--ink);
+  }
+  .fs-mode-btn.is-active {
+    background: #FFFFFF;
+    color: var(--indigo);
+    box-shadow: var(--shadow-pill);
+  }
+
+  /* 5 One-Click Realistic Presets (6-col balanced 2+3 grid, zero orphan card) */
+  .fs-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 11px;
+  }
+  .fs-preset-btn:nth-child(-n+2) {
+    grid-column: span 3;
+  }
+  .fs-preset-btn:nth-child(n+3) {
+    grid-column: span 2;
+  }
+  .fs-preset-btn {
+    appearance: none;
+    border: 1px solid var(--hairline);
+    background: var(--surface-subtle);
+    border-radius: 9px;
+    padding: 6px 8px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    transition: all 0.18s var(--ease-out);
+  }
+  .fs-preset-btn:hover {
+    border-color: rgba(99, 91, 255, 0.35);
+    background: #FFFFFF;
+  }
+  .fs-preset-btn.is-active {
+    background: var(--indigo-soft);
+    border-color: rgba(99, 91, 255, 0.45);
+    box-shadow: inset 0 0 0 1px rgba(99, 91, 255, 0.12);
+  }
+  .fs-preset-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fs-preset-btn.is-active .fs-preset-title {
+    color: var(--indigo-dark);
+  }
+  .fs-preset-meta {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Primary Amount Deck */
+  .fs-amount-box {
+    background: var(--surface-subtle);
+    border: 1.5px solid var(--hairline-strong);
+    border-radius: 14px;
+    padding: 11px 14px 9px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    margin-bottom: 8px;
+  }
+  .fs-amount-box:focus-within {
+    background: #FFFFFF;
+    border-color: var(--indigo);
+    box-shadow: 0 0 0 3.5px rgba(99, 91, 255, 0.14);
+  }
+  .fs-amount-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 3px;
+  }
+  .fs-amount-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .fs-amount-hint {
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .fs-amount-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fs-currency-prefix {
+    font-family: var(--font-mono);
+    font-size: 25px;
+    font-weight: 700;
+    color: var(--slate);
+    line-height: 1;
+    user-select: none;
+  }
+  .fs-amount-input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    padding: 0;
+  }
+  .fs-currency-badge {
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: #FFFFFF;
+    border: 1px solid var(--hairline);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+
+  .fs-slider-wrap {
+    margin: 8px 0 14px;
+  }
+
+  /* Field Grid */
+  .fs-field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-bottom: 8px;
+  }
+
+  /* US State Sales Tax Quick Chips */
+  .fs-tax-chips {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .fs-tax-chips-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-right: 2px;
+  }
+  .fs-tax-chip {
+    appearance: none;
+    border: 1px solid var(--hairline-strong);
+    background: var(--surface-subtle);
+    color: var(--slate);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 6.5px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .fs-tax-chip:hover {
+    border-color: rgba(99, 91, 255, 0.4);
+    color: var(--indigo-dark);
+    background: #FFFFFF;
+  }
+  .fs-tax-chip.is-active {
+    background: var(--indigo);
+    border-color: var(--indigo);
+    color: #FFFFFF;
+    box-shadow: 0 2px 6px -2px rgba(99, 91, 255, 0.45);
+  }
+
+  /* Contextual Pirate Ship Shipping Hook */
+  .fs-ship-tip {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--muted);
+    background: rgba(99, 91, 255, 0.045);
+    border: 1px solid rgba(99, 91, 255, 0.12);
+    border-radius: 8px;
+    padding: 6px 9px;
+    margin-bottom: 11px;
+  }
+  .fs-ship-tip a {
+    color: var(--indigo);
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .fs-ship-tip a:hover {
+    text-decoration: underline;
+    color: var(--indigo-dark);
+  }
+  .fs-field-grid--3 {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) minmax(0, 0.85fr);
+    margin-bottom: 10px;
+  }
+  .fs-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .fs-field-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--slate);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fs-field-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 9px;
+    padding: 0 9px;
+    height: 36px;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  }
+  .fs-field-wrap:focus-within {
+    background: #FFFFFF;
+    border-color: var(--indigo);
+    box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.12);
+  }
+  .fs-prefix,
+  .fs-suffix {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    user-select: none;
+  }
+  .fs-input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+    padding: 0;
+  }
+  .fs-select {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    border: 1px solid var(--hairline-strong);
+    background: var(--surface-subtle);
+    border-radius: 9px;
+    padding: 0 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    outline: none;
+    cursor: pointer;
+  }
+  .fs-select:focus {
+    background: #FFFFFF;
+    border-color: var(--indigo);
+    box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.12);
+  }
+
+  /* Rules Box */
+  .fs-rules-box {
+    border-top: 1px dashed var(--hairline-strong);
+    padding-top: 12px;
+    margin-bottom: 12px;
+  }
+  .fs-rules-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .fs-rules-note {
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--indigo);
+  }
+
+  .fs-toggle-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .fs-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 10px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.16s ease, background 0.16s ease;
+  }
+  .fs-toggle--full {
+    grid-column: 1 / -1;
+  }
+  .fs-toggle:hover {
+    border-color: rgba(99, 91, 255, 0.3);
+    background: #FFFFFF;
+  }
+  .fs-toggle:has(.fs-check:checked) {
+    border-color: rgba(99, 91, 255, 0.42);
+    background: rgba(99, 91, 255, 0.06);
+  }
+  .fs-check {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+  .fs-toggle-track {
+    width: 30px;
+    height: 17px;
+    border-radius: 999px;
+    background: rgba(10, 37, 64, 0.18);
+    position: relative;
+    flex-shrink: 0;
+    transition: background 0.18s ease;
+  }
+  .fs-toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(10, 37, 64, 0.25);
+    transition: transform 0.18s var(--ease-out);
+  }
+  .fs-check:checked + .fs-toggle-track {
+    background: var(--indigo);
+  }
+  .fs-check:checked + .fs-toggle-track::after {
+    transform: translateX(13px);
+  }
+  .fs-toggle-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .fs-toggle-text strong {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+  .fs-toggle-text span {
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.2;
+  }
+
+  /* X-Ray Box */
+  .fs-xray-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+  .fs-xray-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--coral);
+  }
+  .fs-xray-total {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--coral);
+  }
+  .fs-xray-copy {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--slate);
+  }
+
+  /* Hero Winner Strip inside Output Column */
+  .fs-winner-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .fs-kpi {
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline);
+    border-radius: 11px;
+    padding: 8px 11px;
+    min-width: 0;
+  }
+  .fs-kpi--winner {
+    background: linear-gradient(180deg, #F0FDF7 0%, #FFFFFF 100%);
+    border-color: var(--emerald-border);
+  }
+  .fs-kpi--coral {
+    background: linear-gradient(180deg, #FFF5F7 0%, #FFFFFF 100%);
+    border-color: var(--coral-border);
+  }
+  .fs-kpi-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .fs-kpi-val {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fs-kpi-val.emerald { color: var(--emerald); }
+  .fs-kpi-val.indigo { color: var(--indigo); }
+  .fs-kpi-val.coral { color: var(--coral); }
+  .fs-kpi-sub {
+    font-size: 11px;
+    color: var(--slate);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Ledger Action Bar */
+  .fs-ledger-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+    flex-wrap: wrap;
+  }
+  .fs-action-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .fs-action-row .silk-action-btn {
+    padding: 5px 10px;
+    font-size: 11.5px;
+  }
+
+  /* Embed Drawer */
+  .fs-embed-drawer {
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 12px;
+    padding: 11px 13px;
+    margin-bottom: 12px;
+  }
+  .fs-embed-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+  .fs-embed-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .fs-embed-code {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--slate);
+    background: #FFFFFF;
+    border: 1px solid var(--hairline);
+    border-radius: 8px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  /* Ranked Platform Rows (tight desktop density so 6-7 rows fit inside 1440x900 first fold) */
+  .fs-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    scroll-margin-top: 16px;
+  }
+  .fs-row {
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 8px 13px;
+    background: #FFFFFF;
+    transition: transform 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out), border-color 0.18s ease, background 0.18s ease;
+  }
+  .fs-row:hover {
+    border-color: rgba(99, 91, 255, 0.3);
+    box-shadow: 0 10px 22px -10px rgba(50, 50, 93, 0.14);
+  }
+  .fs-row.is-selected {
+    border-color: rgba(99, 91, 255, 0.52);
+    box-shadow: 0 12px 26px -10px rgba(99, 91, 255, 0.2), 0 0 0 1px rgba(99, 91, 255, 0.12);
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAF9FF 100%);
+  }
+  .fs-row.is-highest-fee {
+    border-color: rgba(223, 27, 65, 0.22);
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFF9FA 100%);
+  }
+
+  .fs-row-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.15fr) minmax(0, 0.95fr);
+    gap: 10px;
+    align-items: center;
+    cursor: pointer;
+    outline: none;
+  }
+  .fs-row-id {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .fs-rank-badge {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--hairline);
+    display: grid;
+    place-items: center;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--slate);
+    flex-shrink: 0;
+  }
+  .fs-row:first-child .fs-rank-badge {
+    background: var(--emerald-soft);
+    border-color: var(--emerald-border);
+    color: var(--emerald);
+  }
+  .fs-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    flex-shrink: 0;
+  }
+  .fs-id-meta {
+    min-width: 0;
+  }
+  .fs-name-line {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .fs-name {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+  .fs-pill-best {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--emerald);
+    background: var(--emerald-soft);
+    border: 1px solid var(--emerald-border);
+    padding: 1.5px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .fs-pill-focus {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--indigo);
+    background: var(--indigo-soft);
+    border: 1px solid rgba(99, 91, 255, 0.26);
+    padding: 1.5px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .fs-pill-warn {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--coral);
+    background: var(--coral-soft);
+    border: 1px solid var(--coral-border);
+    padding: 1.5px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .fs-sub-line {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fs-row-fees {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .fs-fee-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .fs-fee-amt {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .fs-rate-chip {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1.5px 6px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .fs-rate-chip.is-good {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+  }
+  .fs-rate-chip.is-warn {
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+  .fs-rate-chip.is-danger {
+    background: var(--coral-soft);
+    color: var(--coral);
+    border: 1px solid var(--coral-border);
+  }
+  .fs-payout-line {
+    font-size: 11px;
+    color: var(--slate);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .fs-payout-line strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .fs-row-profit {
+    text-align: right;
+    min-width: 0;
+  }
+  .fs-profit-amt {
+    font-size: 16.5px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+  .fs-profit-amt.is-pos {
+    color: var(--emerald);
+  }
+  .fs-profit-amt.is-neg {
+    color: var(--coral);
+  }
+  .fs-profit-meta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    margin-top: 3px;
+    flex-wrap: wrap;
+  }
+  .fs-margin-txt {
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .fs-delta-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1.5px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .fs-delta-pill.is-save {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+  }
+  .fs-delta-pill.is-base {
+    background: var(--coral-soft);
+    color: var(--coral);
+  }
+
+  /* Meter Bar */
+  .fs-meter {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .fs-meter-track {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(10, 37, 64, 0.06);
+    overflow: hidden;
+  }
+  .fs-meter-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s var(--ease-out);
+  }
+  .fs-meter-lbl {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Expandable Itemized Detail */
+  .fs-row-detail {
+    margin-top: 11px;
+    padding-top: 11px;
+    border-top: 1px dashed var(--hairline-strong);
+  }
+  .fs-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .fs-detail-kicker {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .fs-breakdown-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .fs-bd-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 11.5px;
+    color: var(--slate);
+  }
+  .fs-bd-label {
+    font-weight: 600;
+    color: var(--ink);
+    display: block;
+  }
+  .fs-bd-note {
+    font-size: 10.5px;
+    color: var(--muted);
+    display: block;
+  }
+  .fs-bd-val {
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .fs-bd-line--total {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--hairline);
+  }
+  .fs-detail-side {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .fs-trap-box {
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-border);
+    border-radius: 10px;
+    padding: 9px 10px;
+  }
+  .fs-trap-kicker {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--amber);
+    margin-bottom: 3px;
+  }
+  .fs-trap-text {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--slate);
+  }
+  .fs-detail-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .fs-detail-link {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--indigo);
+    text-decoration: none;
+  }
+  .fs-detail-link:hover {
+    text-decoration: underline;
+  }
+  .fs-official-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #FFFFFF;
+    background: var(--ink);
+    padding: 6px 11px;
+    border-radius: 999px;
+    text-decoration: none;
+    transition: background 0.16s ease, transform 0.16s ease;
+  }
+  .fs-official-btn:hover {
+    background: var(--indigo);
+    transform: translateY(-1px);
+  }
+
+  /* Deep Navy Waterfall Strip */
+  .fs-wf-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    position: relative;
+    z-index: 1;
+    flex-wrap: wrap;
+  }
+  .fs-wf-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fs-wf-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #9CEBFF;
+  }
+  .fs-wf-eff {
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.74);
+  }
+  .fs-wf-eff strong {
+    color: #FFFFFF;
+  }
+  .fs-wf-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    position: relative;
+    z-index: 1;
+  }
+  .fs-wf-step {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 10px 11px;
+    min-width: 0;
+  }
+  .fs-wf-step-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: rgba(255, 255, 255, 0.62);
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fs-wf-step-val {
+    font-size: 15px;
+    font-weight: 700;
+    color: #FFFFFF;
+    line-height: 1.2;
+  }
+  .fs-wf-step-val.coral { color: #FF8DA1; }
+  .fs-wf-step-val.mint { color: #4CE8B0; }
+  .fs-wf-step-sub {
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.62);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Responsive Breakpoints */
+  @media (max-width: 1080px) {
+    .fs-workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 680px) {
+    .fs-input-card,
+    .fs-ledger-card {
+      padding: 14px;
+    }
+    .fs-winner-strip {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+    .fs-field-grid--3 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .fs-field-grid--3 > :first-child {
+      grid-column: 1 / -1;
+    }
+    .fs-toggle-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fs-row-main {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 8px;
+    }
+    .fs-row-id { grid-column: 1 / 2; }
+    .fs-row-profit { grid-column: 2 / 3; }
+    .fs-row-fees {
+      grid-column: 1 / 3;
+      padding-top: 7px;
+      border-top: 1px dashed var(--hairline);
+    }
+    .fs-detail-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fs-wf-steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .fs-profit-amt {
+      font-size: 16.5px;
+    }
+  }
+</style>
+
+<script>
+  import {
+    MARKETPLACES,
+    calculateMarketplaceFee,
+    compareAllMarketplaces,
+    fmtUsd,
+    type FeeInput,
+    type MarketplaceId,
+    type MarketplaceResult,
+  } from '../data/marketplaces';
+
+  type CalcMode = 'forward' | 'reverse';
+
+  interface CalcConfig {
+    defaultPlatform: MarketplaceId | null;
+    defaultPrice: number;
+    defaultCogs: number;
+    defaultShip: number;
+    compact: boolean;
+    siteUrl: string;
+    affiliateSlugs: string[];
+  }
+
+  const ICON_META: Record<MarketplaceId, { bg: string; fg: string; mono: string }> = {
+    depop: { bg: '#FEE2E2', fg: '#B91C1C', mono: 'DP' },
+    shopify: { bg: '#DCFCE7', fg: '#006644', mono: 'SH' },
+    mercari: { bg: '#EDE9FE', fg: '#4F46E5', mono: 'MC' },
+    etsy: { bg: '#FFEDD5', fg: '#C2410C', mono: 'ET' },
+    ebay: { bg: '#DBEAFE', fg: '#1D4ED8', mono: 'eB' },
+    amazon: { bg: '#FEF3C7', fg: '#B45309', mono: 'AZ' },
+    poshmark: { bg: '#FFE4E6', fg: '#9F1239', mono: 'PM' },
+  };
+
+  const PRESETS: Record<
+    string,
+    {
+      price: number;
+      cogs: number;
+      ship: number;
+      bship: number;
+      tax: number;
+      ad: number;
+      ebayCat: 'standard' | 'sneakers150' | 'books' | 'guitars';
+      offsite: boolean;
+      amzPro: boolean;
+      poshShip: boolean;
+      orders: number;
+      target: number;
+    }
+  > = {
+    hoodie: {
+      price: 60,
+      cogs: 18,
+      ship: 6,
+      bship: 0,
+      tax: 8,
+      ad: 0,
+      ebayCat: 'standard',
+      offsite: false,
+      amzPro: false,
+      poshShip: false,
+      orders: 20,
+      target: 25,
+    },
+    sneakers: {
+      price: 220,
+      cogs: 120,
+      ship: 11,
+      bship: 0,
+      tax: 8,
+      ad: 0,
+      ebayCat: 'sneakers150',
+      offsite: false,
+      amzPro: false,
+      poshShip: false,
+      orders: 20,
+      target: 70,
+    },
+    digital: {
+      price: 12,
+      cogs: 0,
+      ship: 0,
+      bship: 0,
+      tax: 8,
+      ad: 0,
+      ebayCat: 'standard',
+      offsite: false,
+      amzPro: false,
+      poshShip: false,
+      orders: 50,
+      target: 9,
+    },
+    mug: {
+      price: 38,
+      cogs: 9,
+      ship: 6.5,
+      bship: 0,
+      tax: 8,
+      ad: 0,
+      ebayCat: 'standard',
+      offsite: true,
+      amzPro: false,
+      poshShip: false,
+      orders: 25,
+      target: 18,
+    },
+    boots: {
+      price: 75,
+      cogs: 22,
+      ship: 13.5,
+      bship: 0,
+      tax: 8,
+      ad: 0,
+      ebayCat: 'standard',
+      offsite: false,
+      amzPro: false,
+      poshShip: true,
+      orders: 20,
+      target: 30,
+    },
+  };
+
+  function fmtSigned(n: number): string {
+    return n > 0 ? `+${fmtUsd(n)}` : fmtUsd(n);
+  }
+
+  function csvCell(val: string | number): string {
+    const s = String(val);
+    if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    return s;
+  }
+
+  function drawRoundedRect(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number
+  ) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function escHtml(str: string): string {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function initCalculator(root: HTMLElement) {
+    if (root.dataset.booted === '1') return;
+    root.dataset.booted = '1';
+
+    let cfg: CalcConfig;
+    try {
+      cfg = JSON.parse(root.dataset.config || '{}');
+    } catch {
+      cfg = {
+        defaultPlatform: null,
+        defaultPrice: 60,
+        defaultCogs: 18,
+        defaultShip: 6,
+        compact: false,
+        siteUrl: 'https://feeshelf.com',
+        affiliateSlugs: ['depop', 'ebay', 'shopify', 'etsy'],
+      };
+    }
+
+    const affSet = new Set(cfg.affiliateSlugs || []);
+
+    const elPrice = root.querySelector<HTMLInputElement>('input[name="sale_price"]')!;
+    const elTarget = root.querySelector<HTMLInputElement>('input[name="target_net"]')!;
+    const elSlider = root.querySelector<HTMLInputElement>('[data-primary-slider]')!;
+    const elPrimaryLabel = root.querySelector<HTMLLabelElement>('[data-primary-label]')!;
+    const elPrimaryHint = root.querySelector<HTMLElement>('[data-primary-hint]')!;
+    const elCogs = root.querySelector<HTMLInputElement>('input[name="cogs"]')!;
+    const elSellerShip = root.querySelector<HTMLInputElement>('input[name="seller_shipping"]')!;
+    const elBuyerShip = root.querySelector<HTMLInputElement>('input[name="buyer_shipping"]')!;
+    const elTax = root.querySelector<HTMLInputElement>('input[name="sales_tax_pct"]')!;
+    const elAd = root.querySelector<HTMLInputElement>('input[name="ad_rate_pct"]')!;
+    const elEbayCat = root.querySelector<HTMLSelectElement>('select[name="ebay_category"]')!;
+    const elOrders = root.querySelector<HTMLInputElement>('input[name="monthly_orders"]')!;
+    const elOffsite = root.querySelector<HTMLInputElement>('input[name="etsy_offsite_ads"]')!;
+    const elAmzPro = root.querySelector<HTMLInputElement>('input[name="amazon_pro_plan"]')!;
+    const elPoshShip = root.querySelector<HTMLInputElement>('input[name="poshmark_buyer_ship"]')!;
+
+    const elRows = root.querySelector<HTMLElement>('[data-rows]')!;
+    const elKpiWinLabel = root.querySelector<HTMLElement>('[data-kpi-win-label]')!;
+    const elKpiWinVal = root.querySelector<HTMLElement>('[data-kpi-win-val]')!;
+    const elKpiWinSub = root.querySelector<HTMLElement>('[data-kpi-win-sub]')!;
+    const elKpiSaveLabel = root.querySelector<HTMLElement>('[data-kpi-save-label]')!;
+    const elKpiSaveVal = root.querySelector<HTMLElement>('[data-kpi-save-val]')!;
+    const elKpiSaveSub = root.querySelector<HTMLElement>('[data-kpi-save-sub]')!;
+    const elKpiTaxVal = root.querySelector<HTMLElement>('[data-kpi-tax-val]')!;
+    const elKpiTaxSub = root.querySelector<HTMLElement>('[data-kpi-tax-sub]')!;
+    const elLedgerHeading = root.querySelector<HTMLElement>('[data-ledger-heading]')!;
+    const elLedgerSub = root.querySelector<HTMLElement>('[data-ledger-sub]')!;
+    const elXrayDrag = root.querySelector<HTMLElement>('[data-xray-drag]')!;
+    const elXrayCopy = root.querySelector<HTMLElement>('[data-xray-copy]')!;
+
+    const elWfName = root.querySelector<HTMLElement>('[data-wf-name]')!;
+    const elWfEff = root.querySelector<HTMLElement>('[data-wf-eff]')!;
+    const elWfBuyer = root.querySelector<HTMLElement>('[data-wf-buyer]')!;
+    const elWfBuyerSub = root.querySelector<HTMLElement>('[data-wf-buyer-sub]')!;
+    const elWfFees = root.querySelector<HTMLElement>('[data-wf-fees]')!;
+    const elWfFeesSub = root.querySelector<HTMLElement>('[data-wf-fees-sub]')!;
+    const elWfCosts = root.querySelector<HTMLElement>('[data-wf-costs]')!;
+    const elWfCostsSub = root.querySelector<HTMLElement>('[data-wf-costs-sub]')!;
+    const elWfNet = root.querySelector<HTMLElement>('[data-wf-net]')!;
+    const elWfNetSub = root.querySelector<HTMLElement>('[data-wf-net-sub]')!;
+
+    const elEmbedDrawer = root.querySelector<HTMLElement>('[data-embed-drawer]')!;
+    const elEmbedCode = root.querySelector<HTMLElement>('[data-embed-code]')!;
+    const elToast = root.querySelector<HTMLElement>('[data-toast]')!;
+    const elMobileBar = root.querySelector<HTMLElement>('[data-mobile-bar]')!;
+    const elMbLabel = root.querySelector<HTMLElement>('[data-mb-label]')!;
+    const elMbVal = root.querySelector<HTMLElement>('[data-mb-val]')!;
+    const elMbCta = root.querySelector<HTMLButtonElement>('[data-mb-cta]');
+
+    const modeBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('.fs-mode-btn'));
+    const presetBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('.fs-preset-btn'));
+    const taxChips = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-tax-chip]'));
+
+    let mode: CalcMode = 'forward';
+    let expandedId: MarketplaceId | null = cfg.defaultPlatform || null;
+    let selectedId: MarketplaceId = cfg.defaultPlatform || 'depop';
+    let initializedExpand = false;
+    let activePreset: string | null = 'hoodie';
+    let lastRenderedResults: Array<{ res: MarketplaceResult; solvedPrice?: number }> = [];
+    let toastTimer = 0;
+
+    function showToast(msg: string) {
+      if (!elToast) return;
+      elToast.textContent = msg;
+      elToast.classList.add('show');
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => elToast.classList.remove('show'), 2200);
+    }
+
+    function numVal(input: HTMLInputElement, fallback = 0): number {
+      const n = parseFloat(input.value);
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    }
+
+    function syncTaxChips() {
+      const curTax = numVal(elTax, -1);
+      taxChips.forEach((chip) => {
+        const chipVal = parseFloat(chip.dataset.taxChip || '');
+        const match = Number.isFinite(chipVal) && Math.abs(curTax - chipVal) < 0.005;
+        chip.classList.toggle('is-active', match);
+        chip.setAttribute('aria-pressed', String(match));
+      });
+    }
+
+    function getInputState(): FeeInput & { targetNet: number } {
+      const cat = elEbayCat.value as FeeInput['ebayCategory'];
+      return {
+        salePrice: numVal(elPrice, cfg.defaultPrice),
+        targetNet: numVal(elTarget, 25),
+        cogs: numVal(elCogs, 0),
+        sellerShippingCost: numVal(elSellerShip, 0),
+        buyerShipping: numVal(elBuyerShip, 0),
+        salesTaxPct: Math.min(15, numVal(elTax, 8)),
+        adRatePct: Math.min(30, numVal(elAd, 0)),
+        ebayCategory: cat || 'standard',
+        etsyOffsiteAds: elOffsite.checked,
+        amazonProPlan: elAmzPro.checked,
+        poshmarkBuyerPaysShip: elPoshShip.checked,
+        monthlyOrders: Math.max(1, Math.round(numVal(elOrders, 20))),
+      };
+    }
+
+    function syncSlider() {
+      const isRev = mode === 'reverse';
+      const min = isRev ? 5 : 5;
+      const max = isRev ? 300 : 500;
+      const cur = isRev ? numVal(elTarget, 25) : numVal(elPrice, cfg.defaultPrice);
+      const clamped = Math.min(max, Math.max(min, cur));
+      elSlider.min = String(min);
+      elSlider.max = String(max);
+      elSlider.value = String(clamped);
+      const pct = ((clamped - min) / (max - min)) * 100;
+      elSlider.style.setProperty('--pct', pct.toFixed(1) + '%');
+    }
+
+    function setMode(nextMode: CalcMode, pulse = true) {
+      mode = nextMode;
+      const isRev = mode === 'reverse';
+      modeBtns.forEach((b) => {
+        const active = b.dataset.mode === mode;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      elPrice.classList.toggle('hidden', isRev);
+      elTarget.classList.toggle('hidden', !isRev);
+      elPrimaryLabel.textContent = isRev ? 'Target Net Profit' : 'Item Sale Price';
+      elPrimaryLabel.setAttribute('for', isRev ? 'fs-target-net' : 'fs-sale-price');
+      elPrimaryHint.textContent = isRev ? '$5 – $300 target net' : '$5 – $500 slider';
+      syncSlider();
+      if (pulse) window.dispatchEvent(new CustomEvent('feeshelf:silk-pulse'));
+      render();
+    }
+
+    function applyPreset(key: string) {
+      const p = PRESETS[key];
+      if (!p) return;
+      activePreset = key;
+      elPrice.value = String(p.price);
+      elTarget.value = String(p.target);
+      elCogs.value = String(p.cogs);
+      elSellerShip.value = String(p.ship);
+      elBuyerShip.value = String(p.bship);
+      elTax.value = String(p.tax);
+      elAd.value = String(p.ad);
+      elEbayCat.value = p.ebayCat;
+      elOffsite.checked = p.offsite;
+      elAmzPro.checked = p.amzPro;
+      elPoshShip.checked = p.poshShip;
+      elOrders.value = String(p.orders);
+      presetBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.preset === key));
+      syncTaxChips();
+      syncSlider();
+      window.dispatchEvent(new CustomEvent('feeshelf:silk-pulse'));
+      render();
+    }
+
+    function hydrateFromQuery() {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        if (!sp.toString()) return;
+        let touched = false;
+        const setNum = (param: string, input: HTMLInputElement) => {
+          const raw = sp.get(param);
+          if (raw !== null && raw !== '' && Number.isFinite(Number(raw))) {
+            input.value = String(Math.max(0, Number(raw)));
+            touched = true;
+          }
+        };
+        setNum('price', elPrice);
+        setNum('target', elTarget);
+        setNum('cogs', elCogs);
+        setNum('ship', elSellerShip);
+        setNum('bship', elBuyerShip);
+        setNum('tax', elTax);
+        setNum('ad', elAd);
+        setNum('orders', elOrders);
+
+        const ebayCat = sp.get('ebayCat');
+        if (ebayCat && ['standard', 'sneakers150', 'books', 'guitars'].includes(ebayCat)) {
+          elEbayCat.value = ebayCat;
+          touched = true;
+        }
+        if (sp.has('offsite')) {
+          elOffsite.checked = sp.get('offsite') === '1' || sp.get('offsite') === 'true';
+          touched = true;
+        }
+        if (sp.has('amzPro')) {
+          elAmzPro.checked = sp.get('amzPro') === '1' || sp.get('amzPro') === 'true';
+          touched = true;
+        }
+        if (sp.has('poshShip')) {
+          elPoshShip.checked = sp.get('poshShip') === '1' || sp.get('poshShip') === 'true';
+          touched = true;
+        }
+        const plat = sp.get('platform') as MarketplaceId | null;
+        if (plat && MARKETPLACES.some((m) => m.id === plat)) {
+          expandedId = plat;
+          touched = true;
+        }
+        const qMode = sp.get('mode');
+        if (qMode === 'reverse' || qMode === 'forward') {
+          if (qMode === 'reverse' && !sp.has('target') && sp.has('price')) {
+            elTarget.value = elPrice.value;
+          }
+          mode = qMode;
+          touched = true;
+        }
+        if (touched) {
+          activePreset = null;
+          presetBtns.forEach((b) => b.classList.remove('is-active'));
+        }
+      } catch {}
+    }
+
+    function buildShareUrl(): string {
+      const s = getInputState();
+      const base = cfg.defaultPlatform
+        ? `${cfg.siteUrl}/${cfg.defaultPlatform}-fee-calculator/`
+        : `${cfg.siteUrl}/`;
+      const u = new URL(base);
+      u.searchParams.set('mode', mode);
+      if (mode === 'reverse') {
+        u.searchParams.set('target', String(s.targetNet));
+      } else {
+        u.searchParams.set('price', String(s.salePrice));
+      }
+      u.searchParams.set('cogs', String(s.cogs));
+      u.searchParams.set('ship', String(s.sellerShippingCost));
+      if (s.buyerShipping > 0) u.searchParams.set('bship', String(s.buyerShipping));
+      u.searchParams.set('tax', String(s.salesTaxPct));
+      if ((s.adRatePct || 0) > 0) u.searchParams.set('ad', String(s.adRatePct));
+      if (s.ebayCategory && s.ebayCategory !== 'standard') u.searchParams.set('ebayCat', s.ebayCategory);
+      if (s.etsyOffsiteAds) u.searchParams.set('offsite', '1');
+      if (s.amazonProPlan) u.searchParams.set('amzPro', '1');
+      if (s.poshmarkBuyerPaysShip) u.searchParams.set('poshShip', '1');
+      if ((s.monthlyOrders || 20) !== 20) u.searchParams.set('orders', String(s.monthlyOrders));
+      if (expandedId) u.searchParams.set('platform', expandedId);
+      return u.toString();
+    }
+
+    function buildMarkdownTable(): string {
+      const s = getInputState();
+      const poshNote = s.poshmarkBuyerPaysShip ? ' | Poshmark Buyer Label: $0 ship' : '';
+      const header =
+        mode === 'reverse'
+          ? `### FeeShelf 2026 Reverse Pricing Audit (Target Net: ${fmtUsd(s.targetNet)} | COGS: ${fmtUsd(s.cogs)} | Ship: ${fmtUsd(s.sellerShippingCost)} | Tax: ${s.salesTaxPct}%${poshNote})\n\n| Rank | Marketplace | Required List Price | Total Fees | Fee % | Tax Drag | Net Profit |\n|---:|---|---:|---:|---:|---:|---:|\n`
+          : `### FeeShelf 2026 Marketplace Fee Audit (Sale: ${fmtUsd(s.salePrice)} | COGS: ${fmtUsd(s.cogs)} | Ship: ${fmtUsd(s.sellerShippingCost)} | Tax: ${s.salesTaxPct}%${poshNote})\n\n| Rank | Marketplace | Total Fees | Fee % | Net Payout | Net Profit | Margin | Break-Even |\n|---:|---|---:|---:|---:|---:|---:|---:|\n`;
+
+      const rows = lastRenderedResults
+        .map(({ res, solvedPrice }, idx) => {
+          if (mode === 'reverse') {
+            return `| ${idx + 1} | ${res.marketplace.name} | ${fmtUsd(solvedPrice || 0)} | ${fmtUsd(res.totalFees)} | ${res.effectiveFeePct.toFixed(1)}% | ${fmtUsd(res.taxFeeDrag)} | ${fmtUsd(res.netProfit)} |`;
+          }
+          return `| ${idx + 1} | ${res.marketplace.name} | ${fmtUsd(res.totalFees)} | ${res.effectiveFeePct.toFixed(1)}% | ${fmtUsd(res.netPayout)} | ${fmtUsd(res.netProfit)} | ${res.profitMarginPct.toFixed(1)}% | ${fmtUsd(res.breakEvenPrice)} |`;
+        })
+        .join('\n');
+
+      return `${header}${rows}\n\n_Calculated via [FeeShelf](${buildShareUrl()})_`;
+    }
+
+    function exportCsv() {
+      const s = getInputState();
+      const modeLabel = mode === 'reverse' ? 'Reverse Target Net' : 'Forward Profit';
+      const cols = [
+        'Rank',
+        'Marketplace',
+        'Mode',
+        'Sale/List Price',
+        'Total Fees',
+        'Effective Fee %',
+        'Tax-on-Fee Drag',
+        'Net Payout',
+        'Net Profit',
+        'Margin %',
+        'Break-Even',
+      ];
+      const lines = [cols.map(csvCell).join(',')];
+      lastRenderedResults.forEach(({ res, solvedPrice }, idx) => {
+        const priceVal = mode === 'reverse' ? solvedPrice || 0 : s.salePrice;
+        lines.push(
+          [
+            idx + 1,
+            res.marketplace.name,
+            modeLabel,
+            priceVal.toFixed(2),
+            res.totalFees.toFixed(2),
+            res.effectiveFeePct.toFixed(2) + '%',
+            res.taxFeeDrag.toFixed(2),
+            res.netPayout.toFixed(2),
+            res.netProfit.toFixed(2),
+            res.profitMarginPct.toFixed(2) + '%',
+            res.breakEvenPrice.toFixed(2),
+          ]
+            .map(csvCell)
+            .join(',')
+        );
+      });
+      const csv = lines.join('\r\n') + '\r\n';
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'feeshelf-2026-profit-audit.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Downloaded feeshelf-2026-profit-audit.csv');
+    }
+
+    function exportPngCard() {
+      if (!lastRenderedResults.length) return;
+      const s = getInputState();
+      const isRev = mode === 'reverse';
+      const W = 1080;
+      const H = 1350;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        showToast('Canvas unavailable in this browser');
+        return;
+      }
+
+      const fontSans = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      const fontMono = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
+
+      // Canvas Background
+      ctx.fillStyle = '#F6F9FC';
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle architectural vertical rails
+      ctx.save();
+      ctx.strokeStyle = 'rgba(10, 37, 64, 0.05)';
+      ctx.setLineDash([5, 6]);
+      ctx.lineWidth = 1;
+      [48, 376, 704, 1032].forEach((rx) => {
+        ctx.beginPath();
+        ctx.moveTo(rx, 220);
+        ctx.lineTo(rx, H - 40);
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      // Top Silk Indigo-Cyan Gradient Ribbon
+      const headGrad = ctx.createLinearGradient(0, 0, W, 225);
+      headGrad.addColorStop(0, '#0A2540');
+      headGrad.addColorStop(0.55, '#635BFF');
+      headGrad.addColorStop(1, '#00B8D9');
+      ctx.fillStyle = headGrad;
+      ctx.fillRect(0, 0, W, 222);
+
+      // Soft silk glow accent in header
+      const glow = ctx.createRadialGradient(890, 42, 10, 890, 42, 260);
+      glow.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+      glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, 222);
+
+      // Header Eyebrow + Mode Pill
+      drawRoundedRect(ctx, 48, 34, 174, 30, 15);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 13px ${fontSans}`;
+      ctx.fillText('FEESHELF · 2026-Q4', 64, 54);
+
+      const modePillTxt = isRev ? 'REVERSE TARGET NET' : 'FORWARD PROFIT AUDIT';
+      ctx.font = `700 12.5px ${fontSans}`;
+      const mpW = ctx.measureText(modePillTxt).width + 28;
+      drawRoundedRect(ctx, W - 48 - mpW, 34, mpW, 30, 15);
+      ctx.fillStyle = 'rgba(10, 37, 64, 0.32)';
+      ctx.fill();
+      ctx.fillStyle = '#9CEBFF';
+      ctx.fillText(modePillTxt, W - 48 - mpW + 14, 54);
+
+      // Main Title
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `800 37px ${fontSans}`;
+      ctx.fillText('FeeShelf 2026 · 7-Marketplace Payout Audit', 48, 114);
+
+      // Item Assumptions Line
+      const flags: string[] = [];
+      if (s.poshmarkBuyerPaysShip) flags.push('Poshmark Buyer Label ($0 ship)');
+      if (s.etsyOffsiteAds) flags.push('Etsy Offsite Ads 15%');
+      if (s.amazonProPlan) flags.push('Amazon Pro');
+      if (s.ebayCategory && s.ebayCategory !== 'standard') {
+        flags.push(
+          s.ebayCategory === 'sneakers150'
+            ? 'eBay Sneakers 8%'
+            : s.ebayCategory === 'books'
+              ? 'eBay Books 15.3%'
+              : 'eBay Guitars 6.7%'
+        );
+      }
+      if ((s.adRatePct || 0) > 0) flags.push(`Ads ${s.adRatePct}%`);
+
+      const baseLine = isRev
+        ? `Target Net ${fmtUsd(s.targetNet)}  ·  COGS ${fmtUsd(s.cogs)}  ·  Seller Ship ${fmtUsd(s.sellerShippingCost)}  ·  Buyer Tax ${s.salesTaxPct}%`
+        : `Sale ${fmtUsd(s.salePrice)}  ·  COGS ${fmtUsd(s.cogs)}  ·  Seller Ship ${fmtUsd(s.sellerShippingCost)}  ·  Buyer Tax ${s.salesTaxPct}%`;
+      ctx.fillStyle = '#E6F4FF';
+      ctx.font = `600 19px ${fontMono}`;
+      ctx.fillText(baseLine, 48, 156);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.font = `500 15px ${fontSans}`;
+      ctx.fillText(
+        flags.length ? `Active rules: ${flags.join(' · ')}` : 'Standardized 7-platform US fee schedule comparison · feeshelf.com',
+        48,
+        188
+      );
+
+      // KPI Highlight Strip
+      const best = lastRenderedResults[0];
+      const worst = lastRenderedResults[lastRenderedResults.length - 1];
+      const ebayObj = lastRenderedResults.find((x) => x.res.marketplace.id === 'ebay') || best;
+      const spreadVal = isRev
+        ? Math.max(0, (worst.solvedPrice || 0) - (best.solvedPrice || 0))
+        : Math.max(0, best.res.netProfit - worst.res.netProfit);
+
+      const kpis = [
+        {
+          bg: '#ECFDF5',
+          border: 'rgba(0, 135, 90, 0.28)',
+          label: isRev ? '#1 LOWEST LIST PRICE' : '#1 HIGHEST NET PROFIT',
+          val: isRev
+            ? `${best.res.marketplace.shortName} · ${fmtUsd(best.solvedPrice || 0)}`
+            : `${best.res.marketplace.shortName} · ${fmtSigned(best.res.netProfit)}`,
+          valColor: '#00875A',
+          sub: isRev
+            ? `Nets ${fmtUsd(best.res.netProfit)} · ${fmtUsd(best.res.totalFees)} fee`
+            : `${best.res.profitMarginPct.toFixed(1)}% margin · ${fmtUsd(best.res.totalFees)} fee`,
+        },
+        {
+          bg: '#F4F3FF',
+          border: 'rgba(99, 91, 255, 0.28)',
+          label: isRev ? 'LIST PRICE ADVANTAGE' : 'SAVINGS VS HIGHEST FEE',
+          val: isRev ? `List ${fmtUsd(spreadVal)} lower` : `Save ${fmtUsd(spreadVal)}/order`,
+          valColor: '#4B43E6',
+          sub: `vs ${worst.res.marketplace.shortName} (${fmtUsd(worst.res.totalFees)} fee)`,
+        },
+        {
+          bg: '#FFF1F4',
+          border: 'rgba(223, 27, 65, 0.28)',
+          label: 'TAX-ON-FEE DRAG (EBAY)',
+          val: `+${fmtUsd(ebayObj.res.taxFeeDrag)}/order`,
+          valColor: '#DF1B41',
+          sub: `On ${fmtUsd(ebayObj.res.salesTaxAmount)} tax (${s.salesTaxPct}%)`,
+        },
+      ];
+
+      kpis.forEach((k, i) => {
+        const kx = 48 + i * 334;
+        const ky = 244;
+        const kw = 316;
+        const kh = 102;
+        drawRoundedRect(ctx, kx, ky, kw, kh, 14);
+        ctx.fillStyle = k.bg;
+        ctx.fill();
+        ctx.strokeStyle = k.border;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#526071';
+        ctx.font = `700 12px ${fontSans}`;
+        ctx.fillText(k.label, kx + 18, ky + 27);
+
+        ctx.fillStyle = k.valColor;
+        ctx.font = `800 24px ${fontMono}`;
+        ctx.fillText(k.val, kx + 18, ky + 61);
+
+        ctx.fillStyle = '#425466';
+        ctx.font = `600 13.5px ${fontSans}`;
+        ctx.fillText(k.sub, kx + 18, ky + 85);
+      });
+
+      // 7 Ranked Marketplace Rows
+      const maxPriceRev = Math.max(1, ...lastRenderedResults.map((d) => d.solvedPrice || 0));
+      lastRenderedResults.forEach(({ res, solvedPrice }, idx) => {
+        const m = res.marketplace;
+        const ico = ICON_META[m.id];
+        const isTop = idx === 0;
+        const isWorst = idx === lastRenderedResults.length - 1;
+        const ry = 368 + idx * 108;
+        const rx = 48;
+        const rw = 984;
+        const rh = 98;
+
+        drawRoundedRect(ctx, rx, ry, rw, rh, 14);
+        ctx.fillStyle = isTop ? '#FAFFFD' : isWorst ? '#FFFBFB' : '#FFFFFF';
+        ctx.fill();
+        ctx.strokeStyle = isTop
+          ? 'rgba(0, 135, 90, 0.34)'
+          : isWorst
+            ? 'rgba(223, 27, 65, 0.28)'
+            : 'rgba(10, 37, 64, 0.1)';
+        ctx.lineWidth = isTop || isWorst ? 1.75 : 1.2;
+        ctx.stroke();
+
+        // Rank Badge
+        drawRoundedRect(ctx, rx + 16, ry + 18, 32, 32, 8);
+        ctx.fillStyle = isTop ? '#ECFDF5' : '#F1F5F9';
+        ctx.fill();
+        ctx.fillStyle = isTop ? '#00875A' : '#425466';
+        ctx.font = `800 15px ${fontMono}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(String(idx + 1), rx + 32, ry + 39);
+        ctx.textAlign = 'left';
+
+        // Platform Monogram Chip
+        drawRoundedRect(ctx, rx + 58, ry + 13, 42, 42, 10);
+        ctx.fillStyle = ico.bg;
+        ctx.fill();
+        ctx.fillStyle = ico.fg;
+        ctx.font = `800 16px ${fontSans}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(ico.mono, rx + 79, ry + 40);
+        ctx.textAlign = 'left';
+
+        // Name + Badge
+        ctx.fillStyle = '#0A2540';
+        ctx.font = `800 21px ${fontSans}`;
+        ctx.fillText(m.name, rx + 114, ry + 33);
+        const nameW = ctx.measureText(m.name).width;
+
+        if (isTop || isWorst) {
+          const pillText = isTop ? (isRev ? 'LOWEST PRICE' : 'HIGHEST NET') : 'HIGHEST FEE';
+          ctx.font = `800 11px ${fontSans}`;
+          const pw = ctx.measureText(pillText).width + 16;
+          drawRoundedRect(ctx, rx + 124 + nameW, ry + 16, pw, 20, 10);
+          ctx.fillStyle = isTop ? '#ECFDF5' : '#FFF1F4';
+          ctx.fill();
+          ctx.fillStyle = isTop ? '#00875A' : '#DF1B41';
+          ctx.fillText(pillText, rx + 132 + nameW, ry + 30);
+        }
+
+        // Subline
+        ctx.fillStyle = '#697386';
+        ctx.font = `500 14px ${fontSans}`;
+        const subNote =
+          m.id === 'poshmark' && s.poshmarkBuyerPaysShip
+            ? '20% ($2.95 < $15) · Buyer pays $7.97 label ($0 seller ship)'
+            : m.headlineRate;
+        ctx.fillText(subNote, rx + 114, ry + 55);
+
+        // Middle column: Fees & Payout
+        ctx.fillStyle = '#0A2540';
+        ctx.font = `700 16.5px ${fontMono}`;
+        ctx.fillText(`-${fmtUsd(res.totalFees)} (${res.effectiveFeePct.toFixed(1)}%)`, rx + 540, ry + 32);
+
+        ctx.fillStyle = '#526071';
+        ctx.font = `500 13.5px ${fontMono}`;
+        ctx.fillText(`Payout ${fmtUsd(res.netPayout)} · BE ${fmtUsd(res.breakEvenPrice)}`, rx + 540, ry + 54);
+
+        // Right column: Net Profit / Required Price
+        ctx.textAlign = 'right';
+        ctx.fillStyle = isRev
+          ? isTop
+            ? '#00875A'
+            : '#0A2540'
+          : res.netProfit < 0
+            ? '#DF1B41'
+            : isTop
+              ? '#00875A'
+              : '#0A2540';
+        ctx.font = `800 26px ${fontMono}`;
+        const mainNum = isRev ? fmtUsd(solvedPrice || 0) : fmtSigned(res.netProfit);
+        ctx.fillText(mainNum, rx + rw - 20, ry + 36);
+
+        ctx.fillStyle = '#697386';
+        ctx.font = `600 13.5px ${fontMono}`;
+        ctx.fillText(
+          isRev ? `List price · net ${fmtUsd(res.netProfit)}` : `${res.profitMarginPct.toFixed(1)}% margin`,
+          rx + rw - 20,
+          ry + 57
+        );
+        ctx.textAlign = 'left';
+
+        // Retention Bar
+        const barX = rx + 16;
+        const barY = ry + 75;
+        const barMaxW = 735;
+        drawRoundedRect(ctx, barX, barY, barMaxW, 8, 4);
+        ctx.fillStyle = 'rgba(10, 37, 64, 0.08)';
+        ctx.fill();
+
+        const keptPct =
+          res.grossCollected > 0
+            ? Math.max(8, Math.min(100, ((res.grossCollected - res.totalFees) / res.grossCollected) * 100))
+            : 50;
+        const barRatio = isRev
+          ? Math.max(0.18, Math.min(1, 1 - ((solvedPrice || 0) - (best.solvedPrice || 0)) / Math.max(1, maxPriceRev)))
+          : keptPct / 100;
+        const fillW = Math.max(16, barMaxW * barRatio);
+        const barGrad = ctx.createLinearGradient(barX, 0, barX + fillW, 0);
+        if (isTop) {
+          barGrad.addColorStop(0, '#635BFF');
+          barGrad.addColorStop(1, '#00B87C');
+        } else if (isWorst) {
+          barGrad.addColorStop(0, '#FF6B8B');
+          barGrad.addColorStop(1, '#DF1B41');
+        } else {
+          barGrad.addColorStop(0, '#635BFF');
+          barGrad.addColorStop(1, '#00B8D9');
+        }
+        drawRoundedRect(ctx, barX, barY, fillW, 8, 4);
+        ctx.fillStyle = barGrad;
+        ctx.fill();
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#697386';
+        ctx.font = `600 12.5px ${fontMono}`;
+        const dragTxt = res.taxFeeDrag > 0 ? `+${fmtUsd(res.taxFeeDrag)} tax drag · ` : '0% tax drag · ';
+        ctx.fillText(`${dragTxt}${(100 - res.effectiveFeePct).toFixed(1)}% kept`, rx + rw - 20, barY + 8);
+        ctx.textAlign = 'left';
+      });
+
+      // Tax-on-Fee Callout Box
+      const txY = 1134;
+      drawRoundedRect(ctx, 48, txY, 984, 118, 16);
+      ctx.fillStyle = '#FFF5F7';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(223, 27, 65, 0.3)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#DF1B41';
+      ctx.font = `800 15px ${fontSans}`;
+      ctx.fillText('HIDDEN TAX-ON-FEE DRAG X-RAY', 72, txY + 34);
+
+      ctx.textAlign = 'right';
+      ctx.font = `800 18px ${fontMono}`;
+      ctx.fillText(`+${fmtUsd(ebayObj.res.taxFeeDrag)}/order on eBay`, 1008, txY + 34);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#425466';
+      ctx.font = `500 16px ${fontSans}`;
+      if (s.salesTaxPct > 0) {
+        ctx.fillText(
+          `At ${s.salesTaxPct}% buyer sales tax (${fmtUsd(ebayObj.res.salesTaxAmount)}), eBay applies its Final Value Fee to the collected sales tax too,`,
+          72,
+          txY + 67
+        );
+        ctx.fillText(
+          `silently trimming ${fmtUsd(ebayObj.res.taxFeeDrag)} per order. Mercari, Poshmark & Amazon charge $0.00 fee on sales tax.`,
+          72,
+          txY + 93
+        );
+      } else {
+        ctx.fillText(
+          'Buyer sales tax is set to 0% (OR/DE). In 7%–10% tax states, eBay, Etsy, Depop & Shopify apply',
+          72,
+          txY + 67
+        );
+        ctx.fillText(
+          'percentage fees to collected sales tax while Mercari, Poshmark & Amazon charge $0.00 on tax.',
+          72,
+          txY + 93
+        );
+      }
+
+      // Subtle Footer
+      ctx.strokeStyle = 'rgba(10, 37, 64, 0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(48, 1276);
+      ctx.lineTo(1032, 1276);
+      ctx.stroke();
+
+      ctx.fillStyle = '#697386';
+      ctx.font = `600 15px ${fontSans}`;
+      ctx.fillText('FeeShelf 2026 · Independent 7-Marketplace Seller Fee Engine', 48, 1312);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#635BFF';
+      ctx.font = `800 17px ${fontMono}`;
+      ctx.fillText('feeshelf.com', 1032, 1312);
+      ctx.textAlign = 'left';
+
+      const triggerDownload = (href: string, revoke?: boolean) => {
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = 'feeshelf-profit-card.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (revoke) window.setTimeout(() => URL.revokeObjectURL(href), 1500);
+        showToast('Saved feeshelf-profit-card.png (1080×1350)');
+      };
+
+      if (canvas.toBlob) {
+        canvas.toBlob((blob) => {
+          if (blob) {
+            triggerDownload(URL.createObjectURL(blob), true);
+          } else {
+            triggerDownload(canvas.toDataURL('image/png'), false);
+          }
+        }, 'image/png');
+      } else {
+        triggerDownload(canvas.toDataURL('image/png'), false);
+      }
+    }
+
+    function render() {
+      const s = getInputState();
+      const isRev = mode === 'reverse';
+
+      let rowsData: Array<{ res: MarketplaceResult; solvedPrice?: number }>;
+      if (isRev) {
+        rowsData = MARKETPLACES.map((m) => {
+          const seed = calculateMarketplaceFee(m, { ...s, salePrice: Math.max(10, s.cogs + s.sellerShippingCost + s.targetNet) });
+          const reqPrice = seed.targetPriceForNet(s.targetNet);
+          const solved = calculateMarketplaceFee(m, { ...s, salePrice: reqPrice });
+          return { res: solved, solvedPrice: reqPrice };
+        }).sort((a, b) => (a.solvedPrice || 0) - (b.solvedPrice || 0));
+      } else {
+        rowsData = compareAllMarketplaces(s).map((res) => ({ res }));
+      }
+
+      lastRenderedResults = rowsData;
+      const best = rowsData[0];
+      const worst = rowsData[rowsData.length - 1];
+      const ebayRow = rowsData.find((x) => x.res.marketplace.id === 'ebay') || best;
+
+      if (!initializedExpand) {
+        expandedId = expandedId || cfg.defaultPlatform || null;
+        selectedId = expandedId || best.res.marketplace.id;
+        initializedExpand = true;
+      } else if (!rowsData.some((x) => x.res.marketplace.id === selectedId)) {
+        selectedId = best.res.marketplace.id;
+      }
+
+      const spreadVal = isRev
+        ? Math.max(0, (worst.solvedPrice || 0) - (best.solvedPrice || 0))
+        : Math.max(0, best.res.netProfit - worst.res.netProfit);
+
+      // Winner KPI Strip
+      if (isRev) {
+        elKpiWinLabel.textContent = '#1 Lowest List Price Needed';
+        elKpiWinVal.textContent = `${best.res.marketplace.shortName} · ${fmtUsd(best.solvedPrice || 0)}`;
+        elKpiWinSub.textContent = `Nets ${fmtUsd(best.res.netProfit)} after ${fmtUsd(best.res.totalFees)} fee`;
+
+        elKpiSaveLabel.textContent = 'List Price Advantage';
+        elKpiSaveVal.textContent = `List ${fmtUsd(spreadVal)} lower`;
+        elKpiSaveSub.textContent = `vs ${worst.res.marketplace.shortName} (${fmtUsd(worst.solvedPrice || 0)} needed)`;
+
+        elLedgerHeading.textContent = `Exact List Price Needed to Net ${fmtUsd(s.targetNet)}`;
+        elLedgerSub.textContent = 'Ranked from lowest buyer-facing price to highest · click any row for math';
+      } else {
+        elKpiWinLabel.textContent = '#1 Highest Net Profit';
+        elKpiWinVal.textContent = `${best.res.marketplace.shortName} · ${fmtUsd(best.res.netProfit)}`;
+        elKpiWinSub.textContent = `${best.res.profitMarginPct.toFixed(1)}% margin · ${fmtUsd(best.res.totalFees)} total fee`;
+
+        elKpiSaveLabel.textContent = 'Advantage vs Highest-Fee';
+        elKpiSaveVal.textContent = `Save ${fmtUsd(spreadVal)}/order`;
+        elKpiSaveSub.textContent = `vs ${worst.res.marketplace.shortName} (${fmtUsd(worst.res.totalFees)} fee)`;
+
+        elLedgerHeading.textContent = 'All 7 Marketplaces Ranked by Net Profit';
+        elLedgerSub.textContent = 'Click any row to inspect the itemized fee waterfall & hidden traps';
+      }
+
+      elKpiTaxVal.textContent = `${fmtUsd(ebayRow.res.taxFeeDrag)}/order`;
+      elKpiTaxSub.textContent = `On ${fmtUsd(ebayRow.res.salesTaxAmount)} collected tax (${s.salesTaxPct}%)`;
+
+      // X-Ray Callout
+      elXrayDrag.textContent = `+${fmtUsd(ebayRow.res.taxFeeDrag)} on eBay`;
+      elXrayCopy.innerHTML =
+        s.salesTaxPct > 0
+          ? `At ${s.salesTaxPct}% buyer sales tax (${fmtUsd(ebayRow.res.salesTaxAmount)}), eBay charges its FVF on the tax itself — silently trimming <strong class="tabular">${fmtUsd(ebayRow.res.taxFeeDrag)}</strong> per order. Mercari, Poshmark &amp; Amazon charge <strong>$0.00</strong> on sales tax.`
+          : `Buyer sales tax is currently set to 0%. Raise it to 7%–10% to see how much extra fee eBay, Etsy, Depop &amp; Shopify skim off collected state tax.`;
+
+      // Auto-hide Pirate Ship physical shipping hint on $0 shipping (e.g. Etsy Digital downloads)
+      const shipTipEl = root.querySelector<HTMLElement>('[data-ship-tip]');
+      if (shipTipEl) {
+        shipTipEl.classList.toggle('hidden', s.sellerShippingCost <= 0);
+      }
+
+      // Mobile Always-On Sticky Summary Bar (compact, zero truncation on 390px)
+      elMbLabel.textContent = isRev ? `#1 Lowest List (Net ${fmtUsd(s.targetNet)})` : '#1 Highest Net Profit';
+      elMbVal.textContent = isRev
+        ? `${best.res.marketplace.shortName} ${fmtUsd(best.solvedPrice || 0)} (-${fmtUsd(spreadVal)})`
+        : `${best.res.marketplace.shortName} ${fmtSigned(best.res.netProfit)} (+${fmtUsd(spreadVal)})`;
+      elMobileBar?.classList.add('is-active');
+
+      // Render 7 Ranked Rows
+      const maxPriceRev = Math.max(1, ...(rowsData.map((d) => d.solvedPrice || 0)));
+      elRows.innerHTML = rowsData
+        .map(({ res, solvedPrice }, idx) => {
+          const m = res.marketplace;
+          const ico = ICON_META[m.id];
+          const isTop = idx === 0;
+          const isWorst = idx === rowsData.length - 1;
+          const isSelected = m.id === expandedId;
+          const isFocusedPage = cfg.defaultPlatform === m.id;
+
+          const delta = isRev
+            ? (worst.solvedPrice || 0) - (solvedPrice || 0)
+            : res.netProfit - worst.res.netProfit;
+
+          const keptPct =
+            res.grossCollected > 0
+              ? Math.max(8, Math.min(100, ((res.grossCollected - res.totalFees) / res.grossCollected) * 100))
+              : 50;
+          const barWidth = isRev
+            ? Math.max(18, Math.min(100, (1 - ((solvedPrice || 0) - (best.solvedPrice || 0)) / Math.max(1, maxPriceRev)) * 100))
+            : keptPct;
+
+          const barGrad = isTop
+            ? 'linear-gradient(90deg, #635BFF 0%, #00B87C 100%)'
+            : isWorst
+              ? 'linear-gradient(90deg, #FF6B8B 0%, #DF1B41 100%)'
+              : 'linear-gradient(90deg, #635BFF 0%, #00B8D9 100%)';
+
+          const rateChipCls =
+            res.effectiveFeePct >= 18 ? 'is-danger' : res.effectiveFeePct >= 12 ? 'is-warn' : 'is-good';
+
+          const goHref = affSet.has(m.slug)
+            ? `/api/go?p=${encodeURIComponent(m.slug)}&pos=calc_row`
+            : m.officialUrl;
+          const goRel = affSet.has(m.slug)
+            ? 'sponsored nofollow noopener noreferrer'
+            : 'noopener noreferrer';
+
+          const breakdownHtml = res.breakdown
+            .map(
+              (item) =>
+                `<div class="fs-bd-line">
+                  <div>
+                    <span class="fs-bd-label">${escHtml(item.label)}</span>
+                    ${item.note ? `<span class="fs-bd-note">${escHtml(item.note)}</span>` : ''}
+                  </div>
+                  <span class="fs-bd-val tabular">${fmtUsd(item.amount)}</span>
+                </div>`
+            )
+            .join('');
+
+          const primaryVal = isRev ? fmtUsd(solvedPrice || 0) : fmtUsd(res.netProfit);
+          const primaryValCls = isRev
+            ? isTop
+              ? 'is-pos'
+              : ''
+            : res.netProfit < 0
+              ? 'is-neg'
+              : isTop
+                ? 'is-pos'
+                : '';
+
+          const secondarySub = isRev
+            ? `List price · nets ${fmtUsd(res.netProfit)}`
+            : `${res.profitMarginPct.toFixed(1)}% margin`;
+
+          const deltaBadge =
+            delta > 0.01
+              ? `<span class="fs-delta-pill is-save tabular">${isRev ? '-' + fmtUsd(delta) + ' cheaper' : '+' + fmtUsd(delta)}</span>`
+              : `<span class="fs-delta-pill is-base tabular">Baseline</span>`;
+
+          return `
+            <div class="fs-row${isSelected ? ' is-selected' : ''}${isWorst ? ' is-highest-fee' : ''}" data-row="${m.id}">
+              <div class="fs-row-main" role="button" tabindex="0" aria-expanded="${isSelected ? 'true' : 'false'}">
+                <div class="fs-row-id">
+                  <div class="fs-rank-badge tabular">${idx + 1}</div>
+                  <div class="fs-icon" style="background:${ico.bg};color:${ico.fg}">${ico.mono}</div>
+                  <div class="fs-id-meta">
+                    <div class="fs-name-line">
+                      <span class="fs-name">${escHtml(m.name)}</span>
+                      ${isTop ? `<span class="fs-pill-best">${isRev ? 'Lowest Price' : 'Highest Net'}</span>` : ''}
+                      ${isFocusedPage ? '<span class="fs-pill-focus">Focused</span>' : ''}
+                      ${isWorst && !isTop ? '<span class="fs-pill-warn">Highest Fee</span>' : ''}
+                    </div>
+                    <div class="fs-sub-line">${escHtml(
+                      m.id === 'poshmark' && s.poshmarkBuyerPaysShip
+                        ? '20.0% ($2.95 < $15) · $0 seller ship (buyer pays $7.97 label)'
+                        : m.headlineRate
+                    )}</div>
+                  </div>
+                </div>
+
+                <div class="fs-row-fees">
+                  <div class="fs-fee-line">
+                    <span class="tabular fs-fee-amt">-${fmtUsd(res.totalFees)}</span>
+                    <span class="fs-rate-chip tabular ${rateChipCls}">${res.effectiveFeePct.toFixed(1)}% fee</span>
+                  </div>
+                  <div class="fs-payout-line tabular">
+                    <span>Payout <strong>${fmtUsd(res.netPayout)}</strong></span>
+                    <span>·</span>
+                    <span>BE <strong>${fmtUsd(res.breakEvenPrice)}</strong></span>
+                  </div>
+                </div>
+
+                <div class="fs-row-profit">
+                  <div class="fs-profit-amt tabular ${primaryValCls}">${primaryVal}</div>
+                  <div class="fs-profit-meta">
+                    <span class="tabular fs-margin-txt">${secondarySub}</span>
+                    ${deltaBadge}
+                  </div>
+                </div>
+              </div>
+
+              <div class="fs-meter">
+                <div class="fs-meter-track">
+                  <div class="fs-meter-fill" style="width:${barWidth.toFixed(1)}%;background:${barGrad}"></div>
+                </div>
+                <span class="fs-meter-lbl tabular">
+                  ${res.taxFeeDrag > 0 ? `+${fmtUsd(res.taxFeeDrag)} tax drag · ` : '0% tax drag · '}${(100 - res.effectiveFeePct).toFixed(1)}% kept
+                </span>
+              </div>
+
+              <div class="fs-row-detail${isSelected ? '' : ' hidden'}" data-detail="${m.id}">
+                <div class="fs-detail-grid">
+                  <div class="fs-breakdown-list">
+                    <div class="fs-detail-kicker">Itemized 2026 Fee Breakdown</div>
+                    ${breakdownHtml}
+                    <div class="fs-bd-line fs-bd-line--total">
+                      <span class="fs-bd-label">Total Platform Fees</span>
+                      <span class="fs-bd-val tabular">${fmtUsd(res.totalFees)} (${res.effectiveFeePct.toFixed(1)}%)</span>
+                    </div>
+                  </div>
+                  <div class="fs-detail-side">
+                    <div class="fs-trap-box">
+                      <div class="fs-trap-kicker">Watch Out · ${escHtml(m.hiddenTrapLabel)}</div>
+                      <p class="fs-trap-text">${escHtml(m.hiddenTrapDetail)}</p>
+                    </div>
+                    <div class="fs-detail-actions">
+                      <a href="${escHtml(m.calcPath)}" class="fs-detail-link">${escHtml(m.shortName)} Deep Dive →</a>
+                      <a href="${escHtml(goHref)}" target="_blank" rel="${goRel}" class="fs-official-btn">Open ${escHtml(m.shortName)} Seller Center ↗</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      // Deep Navy Settlement Math Audit Strip
+      const activeObj = rowsData.find((x) => x.res.marketplace.id === selectedId) || best;
+      const a = activeObj.res;
+      elWfName.textContent = a.marketplace.name;
+      elWfEff.textContent = `${a.effectiveFeePct.toFixed(2)}% (${fmtUsd(a.totalFees)})`;
+      elWfBuyer.textContent = fmtUsd(a.buyerTotalWithTax);
+      elWfBuyerSub.textContent = `Gross ${fmtUsd(a.grossCollected)} + ${fmtUsd(a.salesTaxAmount)} tax`;
+      elWfFees.textContent = `-${fmtUsd(a.totalFees)}`;
+      elWfFeesSub.textContent =
+        a.taxFeeDrag > 0 ? `Includes ${fmtUsd(a.taxFeeDrag)} tax drag` : '$0.00 tax-on-fee drag';
+      const effShip = a.marketplace.id === 'poshmark' && s.poshmarkBuyerPaysShip ? 0 : s.sellerShippingCost;
+      elWfCosts.textContent = `-${fmtUsd(effShip + s.cogs)}`;
+      elWfCostsSub.textContent =
+        a.marketplace.id === 'poshmark' && s.poshmarkBuyerPaysShip
+          ? `Ship $0.00 (Buyer label) + COGS ${fmtUsd(s.cogs)}`
+          : `Ship ${fmtUsd(effShip)} + COGS ${fmtUsd(s.cogs)}`;
+      elWfNet.textContent = fmtUsd(a.netProfit);
+      elWfNet.className = `fs-wf-step-val tabular ${a.netProfit < 0 ? 'coral' : 'mint'}`;
+      elWfNetSub.textContent = `BE ${fmtUsd(a.breakEvenPrice)} · ROI ${a.roiPct.toFixed(0)}%`;
+
+      // Counteroffer Floor live preview (-10% / -15% / -20% buyer offers)
+      const baseOfferPrice = isRev ? (activeObj.solvedPrice || s.salePrice) : s.salePrice;
+      const elO10 = root.querySelector<HTMLElement>('[data-wf-offer-10]');
+      const elO15 = root.querySelector<HTMLElement>('[data-wf-offer-15]');
+      const elO20 = root.querySelector<HTMLElement>('[data-wf-offer-20]');
+      const elOBe = root.querySelector<HTMLElement>('[data-wf-offer-be]');
+      if (elO10 && elO15 && elO20 && elOBe) {
+        const calcOffer = (disc: number) => {
+          const p = Math.max(1, Math.round(baseOfferPrice * (1 - disc) * 100) / 100);
+          const r = calculateMarketplaceFee(a.marketplace, { ...s, salePrice: p });
+          return { p, net: r.netProfit };
+        };
+        const o10 = calcOffer(0.1);
+        const o15 = calcOffer(0.15);
+        const o20 = calcOffer(0.2);
+        elO10.textContent = `-10% (${fmtUsd(o10.p)}): ${fmtSigned(o10.net)}`;
+        elO15.textContent = `-15% (${fmtUsd(o15.p)}): ${fmtSigned(o15.net)}`;
+        elO20.textContent = `-20% (${fmtUsd(o20.p)}): ${fmtSigned(o20.net)}`;
+        elOBe.textContent = `Walk away < ${fmtUsd(a.breakEvenPrice)}`;
+      }
+
+      // Emit sync event for hero KPI strip
+      window.dispatchEvent(
+        new CustomEvent('feeshelf:calc-update', {
+          detail: {
+            mode,
+            best: best.res,
+            worst: worst.res,
+            spread: spreadVal,
+            ebayTaxDrag: ebayRow.res.taxFeeDrag,
+          },
+        })
+      );
+    }
+
+    // Bindings
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = btn.dataset.mode as CalcMode;
+        if (m && m !== mode) setMode(m, true);
+      });
+    });
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.preset;
+        if (k) applyPreset(k);
+      });
+    });
+
+    elSlider.addEventListener('input', () => {
+      const v = elSlider.value;
+      if (mode === 'reverse') elTarget.value = v;
+      else elPrice.value = v;
+      activePreset = null;
+      presetBtns.forEach((b) => b.classList.remove('is-active'));
+      syncSlider();
+      render();
+    });
+
+    const onFieldChange = () => {
+      activePreset = null;
+      presetBtns.forEach((b) => b.classList.remove('is-active'));
+      syncTaxChips();
+      syncSlider();
+      render();
+    };
+
+    taxChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const val = chip.dataset.taxChip;
+        if (val !== undefined) {
+          elTax.value = val;
+          onFieldChange();
+          window.dispatchEvent(new CustomEvent('feeshelf:silk-pulse'));
+        }
+      });
+    });
+
+    [elPrice, elTarget, elCogs, elSellerShip, elBuyerShip, elTax, elAd, elOrders].forEach((inp) => {
+      inp.addEventListener('input', onFieldChange);
+    });
+    [elEbayCat, elOffsite, elAmzPro, elPoshShip].forEach((ctrl) => {
+      ctrl.addEventListener('change', () => {
+        onFieldChange();
+        window.dispatchEvent(new CustomEvent('feeshelf:silk-pulse'));
+      });
+    });
+
+    // Row click / keyboard expand
+    elRows.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      if (target.closest('a')) return;
+      const rowMain = target.closest<HTMLElement>('.fs-row-main');
+      if (!rowMain) return;
+      const row = rowMain.closest<HTMLElement>('[data-row]');
+      const id = row?.dataset.row as MarketplaceId | undefined;
+      if (!id) return;
+      selectedId = id;
+      expandedId = expandedId === id ? null : id;
+      render();
+    });
+
+    elRows.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const target = e.target as HTMLElement;
+      const rowMain = target.closest<HTMLElement>('.fs-row-main');
+      if (!rowMain) return;
+      e.preventDefault();
+      const row = rowMain.closest<HTMLElement>('[data-row]');
+      const id = row?.dataset.row as MarketplaceId | undefined;
+      if (!id) return;
+      selectedId = id;
+      expandedId = expandedId === id ? null : id;
+      render();
+    });
+
+    function trackExport(kind: string) {
+      try {
+        const payload = JSON.stringify({
+          type: 'export_click',
+          path: location.pathname,
+          meta: kind,
+          referrer: (window as any).__ref || '',
+          sid: (window as any).__sid || '',
+        });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/api/track', new Blob([payload], { type: 'application/json' }));
+        } else {
+          fetch('/api/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: payload }).catch(() => {});
+        }
+      } catch {}
+    }
+
+    // Action Buttons
+    root.querySelector('[data-act="export-csv"]')?.addEventListener('click', () => {
+      trackExport('csv');
+      exportCsv();
+    });
+
+    root.querySelector('[data-act="export-png"]')?.addEventListener('click', () => {
+      trackExport('png');
+      exportPngCard();
+    });
+
+    async function safeCopyText(text: string): Promise<boolean> {
+      const value = String(text ?? '');
+      if (!value) return false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(value);
+          return true;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, value.length);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      } catch {
+        return false;
+      }
+    }
+
+    root.querySelector('[data-act="copy-md"]')?.addEventListener('click', async () => {
+      trackExport('markdown');
+      const md = buildMarkdownTable();
+      if (await safeCopyText(md)) {
+        showToast('7-platform Markdown table copied');
+      } else {
+        showToast('Select and copy manually');
+      }
+    });
+
+    root.querySelector('[data-act="copy-link"]')?.addEventListener('click', async () => {
+      trackExport('share_link');
+      const link = buildShareUrl();
+      if (await safeCopyText(link)) {
+        showToast('Shareable deep link copied');
+      } else {
+        showToast('Link ready: ' + link);
+      }
+    });
+
+    const toggleEmbedBtn = root.querySelector<HTMLButtonElement>('[data-act="toggle-embed"]');
+    toggleEmbedBtn?.addEventListener('click', () => {
+      const isHidden = elEmbedDrawer.classList.toggle('hidden');
+      toggleEmbedBtn.setAttribute('aria-expanded', String(!isHidden));
+    });
+
+    root.querySelector('[data-act="copy-embed"]')?.addEventListener('click', async () => {
+      const code = elEmbedCode.textContent || '';
+      if (await safeCopyText(code)) {
+        showToast('Embed <iframe> snippet copied');
+      } else {
+        showToast('Select and copy embed snippet');
+      }
+    });
+
+    // Always-On Mobile Sticky Summary Bar (<768px) with dynamic Jump-to-Results / Edit-Inputs toggle
+    if (elMobileBar) {
+      elMobileBar.classList.add('is-active');
+      const inputCard = root.querySelector<HTMLElement>('.fs-input-card');
+      let mobileBarMode: 'to-results' | 'to-inputs' = 'to-results';
+
+      const syncMobileBarCta = () => {
+        if (!elMbCta || !inputCard) return;
+        const rect = inputCard.getBoundingClientRect();
+        const pastInputs = rect.bottom < 140;
+        mobileBarMode = pastInputs ? 'to-inputs' : 'to-results';
+        elMbCta.textContent = pastInputs ? 'Edit Inputs ↑' : 'See 7 Platforms ↓';
+      };
+
+      elMbCta?.addEventListener('click', () => {
+        if (mobileBarMode === 'to-results') {
+          elRows.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+
+      if (inputCard && 'IntersectionObserver' in window) {
+        const io = new IntersectionObserver(syncMobileBarCta, { threshold: [0, 0.15, 0.5] });
+        io.observe(inputCard);
+      }
+      window.addEventListener('scroll', syncMobileBarCta, { passive: true });
+      syncMobileBarCta();
+    }
+
+    // Boot
+    hydrateFromQuery();
+    syncTaxChips();
+    setMode(mode, false);
+  }
+
+  document.querySelectorAll<HTMLElement>('.fs-calc-root').forEach(initCalculator);
+</script>

@@ -1,0 +1,97 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import { DATA_AUDIT_DATE, MARKETPLACES } from '../data/marketplaces';
+
+const aboutLd = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: `About ${SITE.name}`,
+  url: `${SITE.url}/about/`,
+  mainEntity: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+    logo: `${SITE.url}/brand-icon-512.png`,
+    email: SITE.email,
+    description: SITE.description,
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'About', item: `${SITE.url}/about/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={`About ${SITE.name} — 2026 Fee Methodology & Independence`}
+  description={`How ${SITE.name} audits 2026 seller fee schedules across 7 US marketplaces, maintains zero-telemetry Chrome Extension privacy, and keeps comparisons independent.`}
+  jsonLd={[aboutLd, breadcrumbLd]}
+>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6 space-y-8 text-sm leading-relaxed" style="color:#425466">
+    <header class="border-b pb-6 space-y-2" style="border-color:rgba(10,37,64,0.10)">
+      <p class="font-mono text-xs font-bold uppercase tracking-wider" style="color:#635BFF">
+        Methodology &amp; Transparency · Audited {DATA_AUDIT_DATE}
+      </p>
+      <h1 class="text-3xl font-extrabold tracking-tight" style="color:#0A2540">About {SITE.name}</h1>
+      <p class="text-base" style="color:#425466">
+        {SITE.name} is an independent multi-marketplace profit calculator and Manifest V3 Chrome Extension built so US resellers, handmade creators, and solo e-commerce brands can see their exact take-home cash before listing an item.
+      </p>
+    </header>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">Why We Built FeeShelf</h2>
+      <p>
+        Single-platform fee calculators hide the two numbers that decide whether a flip makes money: <strong>sales-tax fee drag</strong> (platforms like eBay, Etsy, Depop, and Shopify calculating percentage fees on state sales tax) and <strong>cross-platform spread</strong> (the exact same $60 hoodie nets $57.41 on Depop vs $48.00 on Poshmark before shipping—a $9.41 gap on one order).
+      </p>
+      <p>
+        Every calculator, comparison page, MCP tool, and Chrome Extension calculation on <strong>{SITE.domain}</strong> reads from one audited {DATA_AUDIT_DATE} fee schedule covering all {MARKETPLACES.length} major US channels: Depop, Shopify Basic, Mercari, Etsy, eBay, Amazon, and Poshmark.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">Source Verification &amp; Official Policy Links</h2>
+      <p>
+        We verify every percentage, fixed per-order charge, subscription tier, and tax-base rule directly against each marketplace’s published US seller fee documentation. Every calculator page links directly to the platform’s official fee policy so you can cross-check any rate yourself:
+      </p>
+      <ul class="list-disc pl-5 space-y-1.5">
+        {MARKETPLACES.map((m) => (
+          <li>
+            <strong style="color:#0A2540">{m.name}:</strong>{' '}
+            <a href={m.officialPolicyUrl} target="_blank" rel="noopener noreferrer" class="font-semibold underline" style="color:#635BFF">
+              {m.officialPolicyLabel}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">Editorial Independence &amp; Partner Disclosure</h2>
+      <p>
+        {SITE.name} is completely free to use with no paywalls or accounts. Outbound seller-center and shipping-tool links routed via <code>/api/go</code> may include partner or affiliate tracking (marked <code>rel="sponsored nofollow"</code>). Partner relationships <strong>never</strong> alter our mathematical ranking—platforms are strictly sorted by highest net profit or lowest required list price for your exact inputs. See our{' '}
+        <a href="/refund/" class="font-semibold underline" style="color:#635BFF">Disclosure &amp; Refund Policy</a> for full details.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">Zero-Telemetry Chrome Extension Guarantee</h2>
+      <p>
+        Our <a href="/extension/" class="font-semibold underline" style="color:#635BFF">FeeShelf Chrome Extension</a> requests strictly <code>activeTab</code> and <code>scripting</code> permissions—zero <code>&lt;all_urls&gt;</code>, zero cookies, and zero background tracking. All fee calculations run 100% locally inside your browser popup.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-extrabold" style="color:#0A2540">Corrections &amp; Contact</h2>
+      <p>
+        Spotted a marketplace fee update, category rate change, or selector bug in the Chrome Extension? Email us directly at{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline" style="color:#635BFF">{SITE.email}</a> and we will audit and update the schedule promptly.
+      </p>
+    </section>
+  </article>
+</BaseLayout>
